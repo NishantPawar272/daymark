@@ -434,6 +434,10 @@ create policy "Users manage own tasks"
 
 create index if not exists idx_daily_records_user_date on public.daily_records (user_id, record_date desc);
 create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date);
+
+grant select, insert, update, delete on public.daily_records to authenticated;
+grant select, insert, update, delete on public.important_moments to authenticated;
+grant select, insert, update, delete on public.tasks to authenticated;
 `;
 
       // =========================================================================
@@ -533,6 +537,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
             anonKey: '',
             email: '',
             connected: false,
+            autoSync: true,
             lastSyncedAt: null
           }
         };
@@ -559,6 +564,61 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
       let state = loadState();
       const history = { past: [], future: [], limit: 40 };
       let lastCommittedSnapshot = JSON.stringify(state);
+      let autoSyncTimer = null;
+      let isSyncingNow = false;
+      let lastAutoPullMs = 0;
+
+      function scheduleAutoPush() {
+        if (!state.supabase.autoSync || !state.supabase.connected || !ui.supabaseSession) return;
+        clearTimeout(autoSyncTimer);
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-status-text');
+        if (dot && txt) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          txt.textContent = 'Syncing...';
+        }
+        autoSyncTimer = setTimeout(async () => {
+          if (isSyncingNow || !ui.supabaseSession) return;
+          isSyncingNow = true;
+          try {
+            await backupToSupabase();
+            updateSyncIndicator();
+            const lastEl = document.getElementById('sb-last-backup');
+            if (lastEl) {
+              const dayCnt = Object.values(state.records).filter((r) => hasRecordContent(r)).length;
+              lastEl.textContent = `${formatSyncTime(state.supabase.lastSyncedAt)} · ${dayCnt} days, ${state.tasks.length} tasks synced`;
+            }
+          } catch (err) {
+            updateSyncIndicator();
+          } finally {
+            isSyncingNow = false;
+          }
+        }, 1500);
+      }
+
+      async function autoPullFromCloud(silent) {
+        if (!state.supabase.autoSync || !ui.supabaseSession || !state.supabase.url || !state.supabase.anonKey) return;
+        if (isSyncingNow) return;
+        const now = Date.now();
+        if (silent && now - lastAutoPullMs < 10000) return;
+        lastAutoPullMs = now;
+        isSyncingNow = true;
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-status-text');
+        if (dot && txt) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          txt.textContent = 'Checking cloud...';
+        }
+        try {
+          await restoreFromSupabase(true);
+          renderCurrentView();
+          updateSyncIndicator();
+        } catch (err) {
+          updateSyncIndicator();
+        } finally {
+          isSyncingNow = false;
+        }
+      }
 
       function updateHistoryButtons() {
         const undoBtn = document.getElementById('topbar-undo-btn');
@@ -586,6 +646,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
         updateSyncIndicator();
         updateHistoryButtons();
         if (showFeedback) showToast(showFeedback, !options.noUndoToast && history.past.length > 0);
+        if (!options.skipAutoSync) scheduleAutoPush();
       }
 
       function performUndo() {
@@ -762,6 +823,60 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
         }
       }
 
+      const SB_SESSION_KEY = 'daymark_supabase_session_v1';
+
+      function saveSupabaseSession(session) {
+        ui.supabaseSession = session;
+        try {
+          if (session) localStorage.setItem(SB_SESSION_KEY, JSON.stringify(session));
+          else localStorage.removeItem(SB_SESSION_KEY);
+        } catch (err) {
+          // Storage unavailable
+        }
+      }
+
+      function loadSupabaseSession() {
+        try {
+          const raw = localStorage.getItem(SB_SESSION_KEY);
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.userId && (parsed.refreshToken || parsed.token)) return parsed;
+          return null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      async function ensureValidSupabaseSession() {
+        if (!ui.supabaseSession || !state.supabase.url || !state.supabase.anonKey) {
+          throw new Error('Please sign in to Supabase first.');
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expiresAt = ui.supabaseSession.expiresAt || 0;
+        // Refresh silently if token expires within 2 minutes
+        if (ui.supabaseSession.refreshToken && (!ui.supabaseSession.token || expiresAt <= nowSec + 120)) {
+          const base = state.supabase.url.replace(/\/$/, '');
+          const res = await fetch(`${base}/auth/v1/token?grant_type=refresh_token`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', apikey: state.supabase.anonKey },
+            body: JSON.stringify({ refresh_token: ui.supabaseSession.refreshToken })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.access_token) {
+            saveSupabaseSession(null);
+            state.supabase.connected = false;
+            saveState(null, { skipHistory: true, noUndoToast: true });
+            throw new Error('Session expired. Please sign in once again.');
+          }
+          saveSupabaseSession({
+            token: data.access_token,
+            refreshToken: data.refresh_token || ui.supabaseSession.refreshToken,
+            userId: (data.user && data.user.id) || ui.supabaseSession.userId,
+            expiresAt: data.expires_at || (Math.floor(Date.now() / 1000) + (data.expires_in || 3600))
+          });
+        }
+      }
+
       function supabaseHeaders(extra) {
         return {
           'Content-Type': 'application/json',
@@ -772,9 +887,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
       }
 
       async function backupToSupabase() {
-        if (!ui.supabaseSession || !state.supabase.url || !state.supabase.anonKey) {
-          throw new Error('Please sign in to Supabase first.');
-        }
+        await ensureValidSupabaseSession();
         const base = state.supabase.url.replace(/\/$/, '');
         const userId = ui.supabaseSession.userId;
         const localRecords = Object.values(state.records).filter((r) => hasRecordContent(r));
@@ -879,14 +992,12 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
         }
 
         state.supabase.lastSyncedAt = new Date().toISOString();
-        saveState(null, { skipHistory: true, noUndoToast: true });
+        saveState(null, { skipHistory: true, noUndoToast: true, skipAutoSync: true });
         return { records: localRecords.length, moments: momentsPayload.length, tasks: tasksPayload.length };
       }
 
-      async function restoreFromSupabase() {
-        if (!ui.supabaseSession || !state.supabase.url || !state.supabase.anonKey) {
-          throw new Error('Please sign in to Supabase first.');
-        }
+      async function restoreFromSupabase(silent) {
+        await ensureValidSupabaseSession();
         const base = state.supabase.url.replace(/\/$/, '');
         const userId = ui.supabaseSession.userId;
         const headers = supabaseHeaders();
@@ -958,7 +1069,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
           if (t.category && !state.categories.includes(t.category)) state.categories.push(t.category);
         });
         state.supabase.lastSyncedAt = new Date().toISOString();
-        saveState('Restored from Supabase cloud backup');
+        saveState(silent ? null : 'Restored from Supabase cloud backup', { skipHistory: Boolean(silent), noUndoToast: Boolean(silent), skipAutoSync: true });
         renderSidebar();
         return { records: remoteRecs.length, moments: remoteMoms.length, tasks: remoteTasks.length };
       }
@@ -2704,34 +2815,46 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
                 </span>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Project URL</label>
-                  <input id="sb-url" type="url" value="${escapeHtml(state.supabase.url)}" placeholder="https://your-project.supabase.co"
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Anon Public Key</label>
-                  <input id="sb-key" type="password" value="${escapeHtml(state.supabase.anonKey)}" placeholder="eyJhbGciOi..."
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Account Email</label>
-                  <input id="sb-email" type="email" value="${escapeHtml(state.supabase.email)}" placeholder="you@example.com"
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
-                </div>
-                <div>
-                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Password</label>
-                  <input id="sb-password" type="password" placeholder="••••••••"
-                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
-                </div>
-              </div>
+              ${ui.supabaseSession
+                ? `<div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/80 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs text-emerald-900 dark:text-emerald-200">
+                      Signed in as <strong>${escapeHtml(state.supabase.email || 'your account')}</strong> &middot; <span class="opacity-80">Stays signed in on this device automatically.</span>
+                    </div>
+                    <button type="button" id="sb-signout-btn" class="px-3 py-1 rounded-lg border border-emerald-300 dark:border-emerald-800 text-[11px] font-medium text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/70 dark:hover:bg-emerald-900/40">Sign Out</button>
+                  </div>`
+                : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Project URL</label>
+                      <input id="sb-url" type="url" value="${escapeHtml(state.supabase.url)}" placeholder="https://your-project.supabase.co"
+                        class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Anon Public Key</label>
+                      <input id="sb-key" type="password" value="${escapeHtml(state.supabase.anonKey)}" placeholder="eyJhbGciOi..."
+                        class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Account Email</label>
+                      <input id="sb-email" type="email" value="${escapeHtml(state.supabase.email)}" placeholder="you@example.com"
+                        class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Password</label>
+                      <input id="sb-password" type="password" placeholder="••••••••"
+                        class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                    </div>
+                  </div>`
+              }
 
               <!-- One-Click Cloud Backup Summary (WhatsApp style) -->
               <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-200/70 dark:border-zinc-800 flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                   <div class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Last Cloud Backup</div>
                   <div id="sb-last-backup" class="text-[11px] text-zinc-500 dark:text-zinc-400">${escapeHtml(formatSyncTime(state.supabase.lastSyncedAt))} &middot; ${Object.values(state.records).filter((r) => hasRecordContent(r)).length} days, ${state.tasks.length} tasks locally</div>
+                  <label class="inline-flex items-center gap-2 pt-1.5 text-[11px] text-zinc-600 dark:text-zinc-400 cursor-pointer select-none">
+                    <input type="checkbox" id="sb-autosync-toggle" class="task-checkbox" style="width:14px;height:14px;" ${state.supabase.autoSync !== false ? 'checked' : ''} />
+                    <span>Auto-sync between PC &amp; mobile (pulls on refresh, pushes on edit)</span>
+                  </label>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" id="sb-backup-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium shadow-sm disabled:opacity-45 disabled:cursor-not-allowed" ${ui.supabaseSession ? '' : 'disabled'}>
@@ -2744,7 +2867,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="sb-signin-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">${ui.supabaseSession ? 'Re-authenticate' : 'Sign In &amp; Back Up'}</button>
+                ${ui.supabaseSession ? '' : '<button type="button" id="sb-signin-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Sign In &amp; Back Up</button>'}
                 <button type="button" id="sb-copy-sql" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Copy SQL Schema</button>
                 <button type="button" id="sb-download-sql" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Download supabase_schema.sql</button>
               </div>
@@ -2868,8 +2991,28 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
           showToast('Downloaded supabase_schema.sql');
         });
 
+        const sbAutoToggle = document.getElementById('sb-autosync-toggle');
+        if (sbAutoToggle) {
+          sbAutoToggle.addEventListener('change', (e) => {
+            state.supabase.autoSync = e.target.checked;
+            saveState(e.target.checked ? 'Auto-sync enabled' : 'Auto-sync paused', { skipHistory: true, skipAutoSync: true });
+          });
+        }
+
+        // Supabase Sign Out button
+        const sbSignOutBtn = document.getElementById('sb-signout-btn');
+        if (sbSignOutBtn) {
+          sbSignOutBtn.addEventListener('click', () => {
+            saveSupabaseSession(null);
+            state.supabase.connected = false;
+            saveState('Signed out of Supabase', { skipHistory: true, skipAutoSync: true });
+            renderCurrentView();
+          });
+        }
+
         // Supabase Sign In & One-Click Backup
-        document.getElementById('sb-signin-btn').addEventListener('click', async () => {
+        const sbSignInBtn = document.getElementById('sb-signin-btn');
+        if (sbSignInBtn) sbSignInBtn.addEventListener('click', async () => {
           const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
           const anonKey = document.getElementById('sb-key').value.trim();
           const email = document.getElementById('sb-email').value.trim();
@@ -2885,7 +3028,7 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
           state.supabase.url = url;
           state.supabase.anonKey = anonKey;
           state.supabase.email = email;
-          saveState(null, { skipHistory: true });
+          saveState(null, { skipHistory: true, skipAutoSync: true });
 
           msgEl.textContent = 'Signing in and backing up your data...';
           msgEl.className = 'text-xs text-zinc-500 dark:text-zinc-400';
@@ -2900,7 +3043,12 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
             if (!res.ok || !data.access_token) {
               throw new Error(data.error_description || data.msg || 'Authentication failed');
             }
-            ui.supabaseSession = { token: data.access_token, userId: data.user.id };
+            saveSupabaseSession({
+              token: data.access_token,
+              refreshToken: data.refresh_token || null,
+              userId: data.user.id,
+              expiresAt: data.expires_at || (Math.floor(Date.now() / 1000) + (data.expires_in || 3600))
+            });
             state.supabase.connected = true;
             const summary = await backupToSupabase();
             renderCurrentView();
@@ -3313,6 +3461,11 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
 
       function init() {
         injectWebManifest();
+        const savedSession = loadSupabaseSession();
+        if (savedSession && state.supabase.url && state.supabase.anonKey) {
+          ui.supabaseSession = savedSession;
+          state.supabase.connected = true;
+        }
         applyTheme();
         updateSyncIndicator();
 
@@ -3428,6 +3581,16 @@ create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date
         });
 
         navigateTo('dashboard');
+
+        if (savedSession && state.supabase.url && state.supabase.anonKey && state.supabase.autoSync !== false) {
+          autoPullFromCloud(false);
+        }
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible' && ui.supabaseSession && state.supabase.autoSync !== false) {
+            autoPullFromCloud(true);
+          }
+        });
       }
 
       window.addEventListener('DOMContentLoaded', init);
