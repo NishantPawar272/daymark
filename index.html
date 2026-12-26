@@ -538,6 +538,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
             email: '',
             connected: false,
             autoSync: true,
+            dirty: false,
             lastSyncedAt: null
           }
         };
@@ -568,49 +569,65 @@ grant select, insert, update, delete on public.tasks to authenticated;
       let isSyncingNow = false;
       let lastAutoPullMs = 0;
 
-      function scheduleAutoPush() {
-        if (!state.supabase.autoSync || !state.supabase.connected || !ui.supabaseSession) return;
-        clearTimeout(autoSyncTimer);
+      async function runCloudPushNow() {
+        if (isSyncingNow || !ui.supabaseSession) return;
+        isSyncingNow = true;
         const dot = document.getElementById('sync-dot');
         const txt = document.getElementById('sync-status-text');
         if (dot && txt) {
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
           txt.textContent = 'Syncing...';
         }
-        autoSyncTimer = setTimeout(async () => {
-          if (isSyncingNow || !ui.supabaseSession) return;
-          isSyncingNow = true;
-          try {
-            await backupToSupabase();
-            updateSyncIndicator();
-            const lastEl = document.getElementById('sb-last-backup');
-            if (lastEl) {
-              const dayCnt = Object.values(state.records).filter((r) => hasRecordContent(r)).length;
-              lastEl.textContent = `${formatSyncTime(state.supabase.lastSyncedAt)} · ${dayCnt} days, ${state.tasks.length} tasks synced`;
-            }
-          } catch (err) {
-            updateSyncIndicator();
-          } finally {
-            isSyncingNow = false;
+        try {
+          await backupToSupabase();
+          updateSyncIndicator();
+          const lastEl = document.getElementById('sb-last-backup');
+          if (lastEl) {
+            const dayCnt = Object.values(state.records).filter((r) => hasRecordContent(r)).length;
+            lastEl.textContent = `${formatSyncTime(state.supabase.lastSyncedAt)} · ${dayCnt} days, ${state.tasks.length} tasks synced`;
           }
-        }, 1500);
+        } catch (err) {
+          updateSyncIndicator();
+        } finally {
+          isSyncingNow = false;
+        }
+      }
+
+      function scheduleAutoPush(immediate) {
+        if (!state.supabase.autoSync || !state.supabase.connected || !ui.supabaseSession) return;
+        clearTimeout(autoSyncTimer);
+        if (immediate) {
+          runCloudPushNow();
+          return;
+        }
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-status-text');
+        if (dot && txt) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
+          txt.textContent = 'Syncing...';
+        }
+        autoSyncTimer = setTimeout(runCloudPushNow, 800);
       }
 
       async function autoPullFromCloud(silent) {
         if (!state.supabase.autoSync || !ui.supabaseSession || !state.supabase.url || !state.supabase.anonKey) return;
         if (isSyncingNow) return;
         const now = Date.now();
-        if (silent && now - lastAutoPullMs < 10000) return;
+        if (silent && now - lastAutoPullMs < 5000) return;
         lastAutoPullMs = now;
         isSyncingNow = true;
         const dot = document.getElementById('sync-dot');
         const txt = document.getElementById('sync-status-text');
         if (dot && txt) {
           dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
-          txt.textContent = 'Checking cloud...';
+          txt.textContent = state.supabase.dirty ? 'Uploading changes...' : 'Checking cloud...';
         }
         try {
-          await restoreFromSupabase(true);
+          // If local device has unsynced edits (e.g. user refreshed right after clicking), push them first!
+          if (state.supabase.dirty) {
+            await backupToSupabase();
+          }
+          await restoreFromSupabase(true, true);
           renderCurrentView();
           updateSyncIndicator();
         } catch (err) {
@@ -629,6 +646,9 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
       function saveState(showFeedback, opts) {
         const options = opts || {};
+        if (!options.skipAutoSync && state.supabase && state.supabase.connected) {
+          state.supabase.dirty = true;
+        }
         const currentSnapshot = JSON.stringify(state);
         if (!options.skipHistory && currentSnapshot !== lastCommittedSnapshot) {
           history.past.push(lastCommittedSnapshot);
@@ -646,7 +666,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
         updateSyncIndicator();
         updateHistoryButtons();
         if (showFeedback) showToast(showFeedback, !options.noUndoToast && history.past.length > 0);
-        if (!options.skipAutoSync) scheduleAutoPush();
+        if (!options.skipAutoSync) scheduleAutoPush(Boolean(options.immediateSync));
       }
 
       function performUndo() {
@@ -991,12 +1011,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
           }
         }
 
+        state.supabase.dirty = false;
         state.supabase.lastSyncedAt = new Date().toISOString();
         saveState(null, { skipHistory: true, noUndoToast: true, skipAutoSync: true });
         return { records: localRecords.length, moments: momentsPayload.length, tasks: tasksPayload.length };
       }
 
-      async function restoreFromSupabase(silent) {
+      async function restoreFromSupabase(silent, smartMerge) {
         await ensureValidSupabaseSession();
         const base = state.supabase.url.replace(/\/$/, '');
         const userId = ui.supabaseSession.userId;
@@ -1063,9 +1084,37 @@ grant select, insert, update, delete on public.tasks to authenticated;
           completedAt: t.completed_at || null
         }));
 
-        state.records = nextRecords;
-        state.tasks = nextTasks;
-        nextTasks.forEach((t) => {
+        if (smartMerge) {
+          const mergedRecords = { ...nextRecords };
+          let localWasNewer = false;
+          Object.keys(state.records).forEach((dateKey) => {
+            const loc = state.records[dateKey];
+            const rem = mergedRecords[dateKey];
+            if (!loc || !hasRecordContent(loc)) return;
+            if (!rem) {
+              mergedRecords[dateKey] = loc;
+              localWasNewer = true;
+            } else {
+              const locTime = Date.parse(loc.updatedAt || '') || 0;
+              const remTime = Date.parse(rem.updatedAt || '') || 0;
+              if (locTime > remTime) {
+                mergedRecords[dateKey] = loc;
+                localWasNewer = true;
+              }
+            }
+          });
+          state.records = mergedRecords;
+          // Only overwrite tasks from remote if remote actually has tasks or local is empty & clean
+          if (nextTasks.length > 0 || state.tasks.length === 0) {
+            state.tasks = nextTasks;
+          }
+          state.supabase.dirty = localWasNewer;
+        } else {
+          state.records = nextRecords;
+          state.tasks = nextTasks;
+          state.supabase.dirty = false;
+        }
+        state.tasks.forEach((t) => {
           if (t.category && !state.categories.includes(t.category)) state.categories.push(t.category);
         });
         state.supabase.lastSyncedAt = new Date().toISOString();
@@ -1235,9 +1284,23 @@ grant select, insert, update, delete on public.tasks to authenticated;
       // =========================================================================
       // SHARED COMPONENT BUILDERS
       // =========================================================================
+      function isDateLocked(dateISO) {
+        return Boolean(dateISO && dateISO < getTodayISO());
+      }
+
+      function buildLockBannerHTML(dateISO) {
+        return `
+          <div class="flex items-center gap-2.5 px-4 py-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 text-xs text-amber-800 dark:text-amber-300">
+            <i data-lucide="lock" class="w-4 h-4 shrink-0"></i>
+            <span><strong>${formatDate(dateISO)} is locked.</strong> Past entries lock automatically after midnight and can no longer be edited or deleted.</span>
+          </div>
+        `;
+      }
+
       function buildRatingCardsHTML(dateISO, compact) {
         const rec = state.records[dateISO];
         const currentRating = rec ? rec.rating : null;
+        const locked = isDateLocked(dateISO);
 
         return `
           <div class="grid grid-cols-2 ${compact ? 'sm:grid-cols-4' : 'md:grid-cols-4'} gap-2.5 sm:gap-3">
@@ -1245,12 +1308,12 @@ grant select, insert, update, delete on public.tasks to authenticated;
               const r = RATINGS[key];
               const isSelected = currentRating === key;
               return `
-                <button type="button" data-rate-date="${dateISO}" data-rate-value="${key}"
+                <button type="button" data-rate-date="${dateISO}" data-rate-value="${key}" ${locked ? 'disabled' : ''}
                   class="rating-card text-left p-3.5 rounded-xl border ${
                     isSelected
                       ? r.cardActiveClass
                       : 'border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#171921] hover:border-zinc-300 dark:hover:border-zinc-700'
-                  } focus:outline-none">
+                  } ${locked ? 'opacity-65 cursor-not-allowed' : ''} focus:outline-none">
                   <div class="flex items-center justify-between gap-2 mb-2">
                     <span class="w-2.5 h-2.5 rounded-full ${r.dotClass}"></span>
                     ${isSelected ? '<i data-lucide="check" class="w-3.5 h-3.5 text-zinc-700 dark:text-zinc-200"></i>' : `<i data-lucide="${r.icon}" class="w-3.5 h-3.5 text-zinc-400"></i>`}
@@ -1268,17 +1331,21 @@ grant select, insert, update, delete on public.tasks to authenticated;
         container.querySelectorAll('[data-rate-date]').forEach((btn) => {
           btn.addEventListener('click', () => {
             const dateISO = btn.dataset.rateDate;
+            if (isDateLocked(dateISO)) {
+              showToast('Past entries are locked after midnight');
+              return;
+            }
             const val = btn.dataset.rateValue;
             const rec = getOrCreateRecord(dateISO);
             if (rec.rating === val) {
               rec.rating = null;
               rec.updatedAt = new Date().toISOString();
               cleanupEmptyRecord(dateISO);
-              saveState('Rating cleared');
+              saveState('Rating cleared', { immediateSync: true });
             } else {
               rec.rating = val;
               rec.updatedAt = new Date().toISOString();
-              saveState(`Rated as ${RATINGS[val].label}`);
+              saveState(`Rated as ${RATINGS[val].label}`, { immediateSync: true });
             }
             if (onAfterRate) onAfterRate();
           });
@@ -1693,6 +1760,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
       // =========================================================================
       function renderDailyTracker(container) {
         const dISO = ui.selectedDate;
+        const locked = isDateLocked(dISO);
         const rec = state.records[dISO];
         const ratingObj = rec && rec.rating ? RATINGS[rec.rating] : null;
         const dayTasks = state.tasks.filter((t) => t.dueDate === dISO);
@@ -1700,6 +1768,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
         container.innerHTML = `
           <div class="space-y-6 fade-in max-w-4xl">
+            ${locked ? buildLockBannerHTML(dISO) : ''}
             <!-- Date Navigator -->
             <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
               <div class="flex items-center gap-2">
@@ -1721,15 +1790,15 @@ grant select, insert, update, delete on public.tasks to authenticated;
                   <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">Daily Life Rating</h2>
                   <p class="text-xs text-zinc-500 dark:text-zinc-400">Evaluate how ${dISO === getTodayISO() ? 'today' : formatDate(dISO)} went overall.</p>
                 </div>
-                ${ratingObj ? `<button type="button" id="tr-clear-rating" class="text-xs text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Clear rating</button>` : ''}
+                ${ratingObj && !locked ? `<button type="button" id="tr-clear-rating" class="text-xs text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Clear rating</button>` : ''}
               </div>
 
               ${buildRatingCardsHTML(dISO, false)}
 
               <div>
                 <label for="tr-explanation" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Reason / Explanation (optional)</label>
-                <textarea id="tr-explanation" rows="3" placeholder="e.g., Completed important tasks, learned something new, and spent time productively."
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none">${escapeHtml(rec ? rec.ratingExplanation : '')}</textarea>
+                <textarea id="tr-explanation" rows="3" ${locked ? 'disabled' : ''} placeholder="${locked ? 'Locked past entry (read-only)' : 'e.g., Completed important tasks, learned something new, and spent time productively.'}"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none disabled:opacity-70 disabled:cursor-not-allowed">${escapeHtml(rec ? rec.ratingExplanation : '')}</textarea>
               </div>
             </section>
 
@@ -1738,14 +1807,14 @@ grant select, insert, update, delete on public.tasks to authenticated;
               <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
                   <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Tasks for this Day (${doneCount}/${dayTasks.length})</h3>
-                  <button type="button" id="tr-add-task" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">+ Add task</button>
+                  ${!locked ? '<button type="button" id="tr-add-task" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">+ Add task</button>' : '<span class="text-[11px] text-zinc-400 inline-flex items-center gap-1"><i data-lucide="lock" class="w-3 h-3"></i>Locked</span>'}
                 </div>
                 ${dayTasks.length === 0
                   ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 py-4 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">No tasks due on this date.</p>`
                   : `<div class="space-y-2">
                       ${dayTasks.map((t) => `
                         <div class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-100 dark:border-zinc-800/80">
-                          <input type="checkbox" class="task-checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} />
+                          <input type="checkbox" class="task-checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} ${locked ? 'disabled' : ''} />
                           <span class="text-sm flex-1 truncate ${t.completed ? 'line-through text-zinc-400' : 'text-zinc-800 dark:text-zinc-200'}">${escapeHtml(t.title)}</span>
                           <span class="w-2 h-2 rounded-full ${(PRIORITIES[t.priority] || PRIORITIES.medium).dot}"></span>
                         </div>
@@ -1765,7 +1834,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="button" id="tr-open-journal" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Open Journal Entry &rarr;</button>
-                  ${rec && hasRecordContent(rec) ? `<button type="button" id="tr-delete-record" class="px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30">Delete Record</button>` : ''}
+                  ${rec && hasRecordContent(rec) && !locked ? `<button type="button" id="tr-delete-record" class="px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30">Delete Record</button>` : ''}
                 </div>
               </section>
             </div>
@@ -1802,6 +1871,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
         let expTimer = null;
         document.getElementById('tr-explanation').addEventListener('input', (e) => {
+          if (locked) return;
           const r = getOrCreateRecord(dISO);
           r.ratingExplanation = e.target.value;
           r.updatedAt = new Date().toISOString();
@@ -1809,7 +1879,8 @@ grant select, insert, update, delete on public.tasks to authenticated;
           expTimer = setTimeout(() => { cleanupEmptyRecord(dISO); saveState(); }, 350);
         });
 
-        document.getElementById('tr-add-task').addEventListener('click', () => openTaskModal(null, dISO));
+        const trAddTaskBtn = document.getElementById('tr-add-task');
+        if (trAddTaskBtn) trAddTaskBtn.addEventListener('click', () => openTaskModal(null, dISO));
         document.getElementById('tr-open-journal').addEventListener('click', () => navigateTo('journal', { date: dISO }));
 
         const delBtn = document.getElementById('tr-delete-record');
@@ -1910,6 +1981,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
       // =========================================================================
       function renderJournalView(container) {
         const dISO = ui.selectedDate;
+        const locked = isDateLocked(dISO);
         const rec = state.records[dISO] || {
           summary: { happened: '', accomplished: '', wentWrong: '', learned: '' },
           personalNotes: '',
@@ -1928,6 +2000,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in">
             <!-- Main Editor -->
             <div class="lg:col-span-8 space-y-5">
+              ${locked ? buildLockBannerHTML(dISO) : ''}
               <!-- Date Header -->
               <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
                 <div class="flex items-center gap-2">
@@ -1936,9 +2009,12 @@ grant select, insert, update, delete on public.tasks to authenticated;
                   <button type="button" id="j-next-day" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
                 </div>
                 <div class="flex items-center gap-2">
-                  <span id="j-save-indicator" class="text-xs text-zinc-400 hidden sm:inline">Auto-saves</span>
-                  ${hasRecordContent(rec) ? '<button type="button" id="j-clear-entry-btn" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Clear &amp; Rewrite</button>' : ''}
-                  <button type="button" id="j-save-btn" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Save Entry</button>
+                  ${locked
+                    ? `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900/60 text-amber-700 dark:text-amber-300 text-xs font-medium"><i data-lucide="lock" class="w-3.5 h-3.5"></i>Locked (Read-only)</span>`
+                    : `<span id="j-save-indicator" class="text-xs text-zinc-400 hidden sm:inline">Auto-saves</span>
+                       ${hasRecordContent(rec) ? '<button type="button" id="j-clear-entry-btn" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Clear &amp; Rewrite</button>' : ''}
+                       <button type="button" id="j-save-btn" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Save Entry</button>`
+                  }
                 </div>
               </div>
 
@@ -1984,13 +2060,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
                   <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Important Moments</h3>
                   <p class="text-xs text-zinc-500 dark:text-zinc-400">Save memorable experiences or milestones from this day.</p>
                 </div>
-                <form id="j-moment-form" class="space-y-2.5">
+                ${!locked ? `<form id="j-moment-form" class="space-y-2.5">
                   <input id="j-moment-title" type="text" placeholder="Moment title (e.g., Finished prototype test, Evening walk)" class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
                   <div class="flex gap-2">
                     <input id="j-moment-desc" type="text" placeholder="Short description (optional)" class="flex-1 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
                     <button type="submit" class="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90 shrink-0">Add Moment</button>
                   </div>
-                </form>
+                </form>` : ''}
 
                 <div class="space-y-2">
                   ${moments.length === 0
@@ -2014,10 +2090,10 @@ grant select, insert, update, delete on public.tasks to authenticated;
                               <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">${escapeHtml(m.title)}</div>
                               ${m.description ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(m.description)}</p>` : ''}
                             </div>
-                            <div class="flex items-center gap-1 shrink-0">
+                            ${!locked ? `<div class="flex items-center gap-1 shrink-0">
                               <button type="button" data-edit-moment="${m.id}" title="Rewrite moment" class="text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
                               <button type="button" data-del-moment="${m.id}" title="Remove moment" class="text-zinc-400 hover:text-red-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
-                            </div>
+                            </div>` : ''}
                           </div>
                         `;
                       }).join('')
@@ -2111,10 +2187,16 @@ grant select, insert, update, delete on public.tasks to authenticated;
         }
 
         container.querySelectorAll('[data-jfield]').forEach((el) => {
-          el.addEventListener('input', (e) => writeJournalField(el.dataset.jfield, e.target.value));
+          if (locked) {
+            el.disabled = true;
+            el.classList.add('opacity-70', 'cursor-not-allowed');
+          } else {
+            el.addEventListener('input', (e) => writeJournalField(el.dataset.jfield, e.target.value));
+          }
         });
 
-        document.getElementById('j-save-btn').addEventListener('click', () => {
+        const jSaveBtn = document.getElementById('j-save-btn');
+        if (jSaveBtn) jSaveBtn.addEventListener('click', () => {
           container.querySelectorAll('[data-jfield]').forEach((el) => {
             const path = el.dataset.jfield;
             const record = getOrCreateRecord(dISO);
@@ -2132,7 +2214,8 @@ grant select, insert, update, delete on public.tasks to authenticated;
           renderCurrentView();
         });
 
-        document.getElementById('j-moment-form').addEventListener('submit', (e) => {
+        const jMomentForm = document.getElementById('j-moment-form');
+        if (jMomentForm) jMomentForm.addEventListener('submit', (e) => {
           e.preventDefault();
           const titleEl = document.getElementById('j-moment-title');
           const descEl = document.getElementById('j-moment-desc');
@@ -3204,10 +3287,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
         const dayTasks = state.tasks.filter((t) => t.dueDate === dateISO);
 
         document.getElementById('day-modal-title').textContent = `${formatWeekday(dateISO)}, ${formatDate(dateISO)}`;
-        document.getElementById('day-modal-subtitle').textContent = ratingObj ? `Rated: ${ratingObj.label}` : 'Not rated yet';
+        const locked = isDateLocked(dateISO);
+        document.getElementById('day-modal-subtitle').textContent = (ratingObj ? `Rated: ${ratingObj.label}` : 'Not rated yet') + (locked ? ' · Locked (read-only)' : '');
 
         const delBtn = document.getElementById('day-modal-delete-btn');
-        delBtn.classList.toggle('hidden', !(rec && hasRecordContent(rec)));
+        delBtn.classList.toggle('hidden', locked || !(rec && hasRecordContent(rec)));
+        const openTrackerBtn = document.getElementById('day-modal-open-tracker');
+        if (openTrackerBtn) openTrackerBtn.textContent = locked ? 'View in Daily Tracker' : 'Edit in Daily Tracker';
 
         const body = document.getElementById('day-modal-body');
         body.innerHTML = `
