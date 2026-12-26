@@ -1,0 +1,3148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Daymark — Personal Life Tracker & Daily Journal</title>
+  <meta name="application-name" content="Daymark" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Daymark" />
+  <meta name="theme-color" content="#4F46E5" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%234F46E5'/%3E%3Crect x='112' y='136' width='288' height='264' rx='36' fill='none' stroke='white' stroke-width='28'/%3E%3Cline x1='112' y1='216' x2='400' y2='216' stroke='white' stroke-width='26'/%3E%3Cline x1='184' y1='96' x2='184' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Cline x1='328' y1='96' x2='328' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='308' r='36' fill='white'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%234F46E5'/%3E%3Crect x='112' y='136' width='288' height='264' rx='36' fill='none' stroke='white' stroke-width='28'/%3E%3Cline x1='112' y1='216' x2='400' y2='216' stroke='white' stroke-width='26'/%3E%3Cline x1='184' y1='96' x2='184' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Cline x1='328' y1='96' x2='328' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='308' r='36' fill='white'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            canvas: {
+              light: '#F8F9FA',
+              dark: '#0F1117',
+            },
+            surface: {
+              light: '#FFFFFF',
+              dark: '#171921',
+            },
+            accent: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(113, 113, 122, 0.28); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(113, 113, 122, 0.48); }
+
+    .sidebar-transition {
+      transition: width 200ms ease, transform 200ms ease;
+    }
+    .rating-card {
+      transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+    }
+    .rating-card:hover {
+      transform: translateY(-1px);
+    }
+    .fade-in {
+      animation: fadeIn 180ms ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Custom subtle checkbox */
+    .task-checkbox {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1.5px solid #A1A1AA;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, border-color 140ms ease;
+    }
+    .dark .task-checkbox { border-color: #52525B; }
+    .task-checkbox:checked {
+      background-color: #4F46E5;
+      border-color: #4F46E5;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 12 12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M2.5 6.2L4.8 8.5L9.5 3.5' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-size: 12px 12px;
+      background-position: center;
+      background-repeat: no-repeat;
+    }
+  </style>
+</head>
+<body class="bg-[#F8F9FA] text-[#18181B] dark:bg-[#0F1117] dark:text-[#F4F4F5] min-h-screen overflow-x-hidden">
+  <div id="app" class="flex min-h-screen w-full">
+    <!-- Mobile Sidebar Backdrop -->
+    <div id="mobile-backdrop" class="fixed inset-0 z-30 bg-black/40 backdrop-blur-[1px] hidden lg:hidden" aria-hidden="true"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar-transition fixed lg:sticky top-0 left-0 z-40 h-screen bg-white dark:bg-[#171921] border-r border-zinc-200/80 dark:border-zinc-800 flex flex-col w-60 -translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Brand Header -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-zinc-200/70 dark:border-zinc-800/80 shrink-0">
+        <button type="button" id="brand-home-btn" class="flex items-center gap-2.5 min-w-0 focus:outline-none">
+          <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+            <i data-lucide="calendar-heart" class="w-4 h-4"></i>
+          </div>
+          <span class="sidebar-label font-semibold text-[15px] tracking-tight text-zinc-900 dark:text-zinc-100 truncate">Daymark</span>
+        </button>
+        <button type="button" id="sidebar-collapse-btn" title="Toggle sidebar" class="hidden lg:inline-flex items-center justify-center w-7 h-7 rounded-md text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+        <button type="button" id="mobile-close-btn" title="Close menu" class="lg:hidden inline-flex items-center justify-center w-7 h-7 rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav id="sidebar-nav" class="flex-1 p-2.5 space-y-1 overflow-y-auto" aria-label="Main navigation"></nav>
+
+      <!-- Sidebar Footer Status -->
+      <div class="p-3 border-t border-zinc-200/70 dark:border-zinc-800/80 shrink-0">
+        <div id="sidebar-sync-badge" class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/70 dark:border-zinc-800 text-xs text-zinc-600 dark:text-zinc-400">
+          <span id="sync-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+          <span class="sidebar-label truncate" id="sync-status-text">Saved locally</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="sticky top-0 z-20 h-16 bg-[#F8F9FA]/85 dark:bg-[#0F1117]/85 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800/80 px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="mobile-menu-btn" aria-label="Open navigation menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 id="topbar-title" class="text-sm sm:text-base font-semibold text-zinc-900 dark:text-zinc-100 truncate">Dashboard</h1>
+              <span class="hidden sm:inline-block text-zinc-300 dark:text-zinc-700">/</span>
+              <span id="topbar-date" class="hidden sm:inline-block text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 truncate"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div class="inline-flex items-center rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] overflow-hidden">
+            <button type="button" id="topbar-undo-btn" title="Undo (Ctrl+Z)" disabled class="inline-flex items-center justify-center w-8 h-9 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+              <i data-lucide="undo-2" class="w-4 h-4"></i>
+            </button>
+            <span class="w-px h-4 bg-zinc-200 dark:bg-zinc-800"></span>
+            <button type="button" id="topbar-redo-btn" title="Redo (Ctrl+Y)" disabled class="inline-flex items-center justify-center w-8 h-9 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-35 disabled:cursor-not-allowed transition-colors">
+              <i data-lucide="redo-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <button type="button" id="topbar-quick-task-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium shadow-sm transition-colors">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">New Task</span>
+          </button>
+          <button type="button" id="topbar-theme-btn" title="Switch theme" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+            <i data-lucide="moon" class="w-4 h-4" id="topbar-theme-icon"></i>
+          </button>
+          <button type="button" id="topbar-settings-btn" title="Settings & Profile" class="inline-flex items-center justify-center w-9 h-9 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors">
+            <i data-lucide="user-round" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main View Container -->
+      <main id="main-content" class="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8"></main>
+    </div>
+  </div>
+
+  <!-- Day Record Detail Modal -->
+  <div id="day-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="bg-white dark:bg-[#171921] border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <div>
+          <h2 id="day-modal-title" class="text-base font-semibold text-zinc-900 dark:text-zinc-100">Day Record</h2>
+          <p id="day-modal-subtitle" class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5"></p>
+        </div>
+        <button type="button" id="day-modal-close" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="day-modal-body" class="p-5 overflow-y-auto space-y-5 text-sm"></div>
+      <div class="px-5 py-3.5 border-t border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/40 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" id="day-modal-delete-btn" class="text-xs font-medium text-red-600 dark:text-red-400 hover:underline hidden">Clear Day Record</button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" id="day-modal-open-journal" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-700">Open Journal</button>
+          <button type="button" id="day-modal-open-tracker" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Edit in Daily Tracker</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Task Modal -->
+  <div id="task-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="bg-white dark:bg-[#171921] border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
+        <h2 id="task-modal-heading" class="text-base font-semibold text-zinc-900 dark:text-zinc-100">New Task</h2>
+        <button type="button" id="task-modal-close" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <form id="task-form" class="p-5 space-y-4">
+        <input type="hidden" id="task-id-input" />
+        <div>
+          <label for="task-title-input" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Task Title *</label>
+          <input id="task-title-input" type="text" required placeholder="e.g., Finish chapter notes, 30-min run" class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500" />
+        </div>
+        <div>
+          <label for="task-desc-input" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Description (optional)</label>
+          <textarea id="task-desc-input" rows="2" placeholder="Add context or sub-steps..." class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500 resize-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="task-due-input" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Due Date</label>
+            <input id="task-due-input" type="date" required class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500" />
+          </div>
+          <div>
+            <label for="task-priority-input" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Priority</label>
+            <select id="task-priority-input" class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500">
+              <option value="high">High Priority</option>
+              <option value="medium" selected>Medium Priority</option>
+              <option value="low">Low Priority</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="task-category-input" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Category</label>
+          <select id="task-category-input" class="w-full px-3 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"></select>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" id="task-cancel-btn" class="px-3.5 py-2 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium shadow-sm">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirmation Modal (replaces confirm()) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]">
+    <div class="bg-white dark:bg-[#171921] border border-zinc-200 dark:border-zinc-800 rounded-2xl shadow-xl w-full max-w-sm p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-lg bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Confirm action</h3>
+          <p id="confirm-message" class="text-xs text-zinc-500 dark:text-zinc-400 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="confirm-cancel-btn" class="px-3.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-medium">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+    <div class="px-4 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium shadow-lg flex items-center gap-2.5">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 dark:text-emerald-600 shrink-0"></i>
+      <span id="toast-text">Saved</span>
+      <button type="button" id="toast-undo-btn" class="hidden ml-1 px-2 py-0.5 rounded-md bg-white/15 dark:bg-zinc-900/15 hover:bg-white/25 dark:hover:bg-zinc-900/25 text-[11px] font-semibold transition-colors">Undo</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // CONSTANTS & RATINGS CONFIG
+      // =========================================================================
+      const STORAGE_KEY = 'daymark_personal_tracker_v1';
+
+      const RATINGS = {
+        bad: {
+          key: 'bad',
+          label: 'Survival Mode',
+          short: 'Survival Mode',
+          score: 1,
+          desc: 'Just getting through the day.',
+          icon: 'cloud-rain',
+          dotClass: 'bg-red-500',
+          badgeClass: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/60',
+          cardActiveClass: 'border-red-400 bg-red-50/80 dark:border-red-500/70 dark:bg-red-950/35 ring-1 ring-red-400/40',
+          cellClass: 'bg-red-50 border-red-200/80 text-red-900 dark:bg-red-950/35 dark:border-red-900/60 dark:text-red-200',
+          hex: '#EF4444'
+        },
+        average: {
+          key: 'average',
+          label: 'On Autopilot',
+          short: 'On Autopilot',
+          score: 2,
+          desc: 'Another ordinary day.',
+          icon: 'minus-circle',
+          dotClass: 'bg-amber-400',
+          badgeClass: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-900/60',
+          cardActiveClass: 'border-amber-400 bg-amber-50/80 dark:border-amber-500/70 dark:bg-amber-950/35 ring-1 ring-amber-400/40',
+          cellClass: 'bg-amber-50 border-amber-200/80 text-amber-900 dark:bg-amber-950/35 dark:border-amber-900/60 dark:text-amber-200',
+          hex: '#EAB308'
+        },
+        good: {
+          key: 'good',
+          label: 'In My Element',
+          short: 'In My Element',
+          score: 3,
+          desc: 'Things went well.',
+          icon: 'sun',
+          dotClass: 'bg-emerald-500',
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/60',
+          cardActiveClass: 'border-emerald-400 bg-emerald-50/80 dark:border-emerald-500/70 dark:bg-emerald-950/35 ring-1 ring-emerald-400/40',
+          cellClass: 'bg-emerald-50 border-emerald-200/80 text-emerald-900 dark:bg-emerald-950/35 dark:border-emerald-900/60 dark:text-emerald-200',
+          hex: '#22C55E'
+        },
+        excellent: {
+          key: 'excellent',
+          label: 'A Day to Remember',
+          short: 'Day to Remember',
+          score: 4,
+          desc: 'A day worth remembering.',
+          icon: 'sparkles',
+          dotClass: 'bg-violet-500',
+          badgeClass: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-900/60',
+          cardActiveClass: 'border-violet-400 bg-violet-50/80 dark:border-violet-500/70 dark:bg-violet-950/35 ring-1 ring-violet-400/40',
+          cellClass: 'bg-violet-50 border-violet-200/80 text-violet-900 dark:bg-violet-950/35 dark:border-violet-900/60 dark:text-violet-200',
+          hex: '#8B5CF6'
+        }
+      };
+
+      const RATING_ORDER = ['bad', 'average', 'good', 'excellent'];
+
+      const PRIORITIES = {
+        high: { label: 'High', dot: 'bg-red-500', badge: 'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300' },
+        medium: { label: 'Medium', dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300' },
+        low: { label: 'Low', dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300' }
+      };
+
+      const DEFAULT_CATEGORIES = ['Personal', 'College / Studies', 'Work', 'Health & Fitness', 'Other'];
+
+      const NAV_ITEMS = [
+        { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+        { id: 'tracker', label: 'Daily Tracker', icon: 'sparkles' },
+        { id: 'calendar', label: 'Calendar', icon: 'calendar-days' },
+        { id: 'journal', label: 'Journal', icon: 'book-open' },
+        { id: 'tasks', label: 'Tasks', icon: 'check-square' },
+        { id: 'statistics', label: 'Statistics', icon: 'bar-chart-3' },
+        { id: 'settings', label: 'Settings', icon: 'settings' }
+      ];
+
+      const SUPABASE_SCHEMA_SQL = `-- Daymark Personal Life Tracker — Supabase PostgreSQL Schema
+-- Run this in your Supabase SQL Editor to create tables with Row Level Security (RLS).
+
+create extension if not exists "pgcrypto";
+
+-- 1. Daily Records (Unique per user and calendar date)
+create table if not exists public.daily_records (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  record_date date not null,
+  rating text check (rating in ('bad', 'average', 'good', 'excellent')),
+  rating_explanation text default '',
+  summary_happened text default '',
+  summary_accomplished text default '',
+  summary_went_wrong text default '',
+  summary_learned text default '',
+  personal_notes text default '',
+  best_moment text default '',
+  improvement_notes text default '',
+  tomorrows_focus text default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint unique_user_date unique (user_id, record_date)
+);
+
+-- 2. Important Moments (Multiple entries per daily record)
+create table if not exists public.important_moments (
+  id uuid primary key default gen_random_uuid(),
+  daily_record_id uuid not null references public.daily_records(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  description text default '',
+  created_at timestamptz not null default now()
+);
+
+-- 3. Tasks
+create table if not exists public.tasks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  title text not null,
+  description text default '',
+  category text not null default 'Personal',
+  priority text not null default 'medium' check (priority in ('high', 'medium', 'low')),
+  due_date date not null,
+  completed boolean not null default false,
+  created_at timestamptz not null default now(),
+  completed_at timestamptz
+);
+
+-- Enable Row Level Security (Private to each authenticated user)
+alter table public.daily_records enable row level security;
+alter table public.important_moments enable row level security;
+alter table public.tasks enable row level security;
+
+create policy "Users manage own daily records"
+  on public.daily_records for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "Users manage own important moments"
+  on public.important_moments for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create policy "Users manage own tasks"
+  on public.tasks for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create index if not exists idx_daily_records_user_date on public.daily_records (user_id, record_date desc);
+create index if not exists idx_tasks_user_due on public.tasks (user_id, due_date);
+`;
+
+      // =========================================================================
+      // DATE & FORMATTING UTILITIES
+      // =========================================================================
+      function toISODate(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const d = String(dateObj.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseISODate(iso) {
+        const [y, m, d] = iso.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function getTodayISO() {
+        return toISODate(new Date());
+      }
+
+      function addDaysISO(iso, delta) {
+        const dt = parseISODate(iso);
+        dt.setDate(dt.getDate() + delta);
+        return toISODate(dt);
+      }
+
+      function getGreeting() {
+        const hr = new Date().getHours();
+        if (hr < 12) return 'Good morning';
+        if (hr < 17) return 'Good afternoon';
+        return 'Good evening';
+      }
+
+      function formatDate(iso, format) {
+        if (!iso) return '';
+        const dt = parseISODate(iso);
+        const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const d = dt.getDate();
+        const dd = String(d).padStart(2, '0');
+        const m = dt.getMonth() + 1;
+        const mm = String(m).padStart(2, '0');
+        const mmm = monthsShort[dt.getMonth()];
+        const yyyy = dt.getFullYear();
+        const fmt = format || state.settings.dateFormat || 'DD MMM YYYY';
+        switch (fmt) {
+          case 'MMM DD, YYYY': return `${mmm} ${dd}, ${yyyy}`;
+          case 'YYYY-MM-DD': return `${yyyy}-${mm}-${dd}`;
+          case 'DD/MM/YYYY': return `${dd}/${mm}/${yyyy}`;
+          case 'MM/DD/YYYY': return `${mm}/${dd}/${yyyy}`;
+          case 'DD MMM YYYY':
+          default: return `${dd} ${mmm} ${yyyy}`;
+        }
+      }
+
+      function formatWeekday(iso) {
+        const dt = parseISODate(iso);
+        return dt.toLocaleDateString('en-US', { weekday: 'long' });
+      }
+
+      function formatMonthYear(year, monthIndex) {
+        const dt = new Date(year, monthIndex, 1);
+        return dt.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // =========================================================================
+      // STATE MANAGEMENT & PERSISTENCE
+      // =========================================================================
+      function createDefaultState() {
+        return {
+          records: {}, // keyed by YYYY-MM-DD
+          tasks: [],
+          categories: [...DEFAULT_CATEGORIES],
+          settings: {
+            displayName: '',
+            theme: 'system', // 'light' | 'dark' | 'system'
+            dateFormat: 'DD MMM YYYY',
+            firstDayOfWeek: 'monday', // 'sunday' | 'monday'
+            sidebarCollapsed: false
+          },
+          supabase: {
+            url: '',
+            anonKey: '',
+            email: '',
+            connected: false,
+            lastSyncedAt: null
+          }
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          return {
+            records: parsed.records && typeof parsed.records === 'object' ? parsed.records : {},
+            tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+            categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : def.categories,
+            settings: { ...def.settings, ...(parsed.settings || {}) },
+            supabase: { ...def.supabase, ...(parsed.supabase || {}) }
+          };
+        } catch (err) {
+          return createDefaultState();
+        }
+      }
+
+      let state = loadState();
+      const history = { past: [], future: [], limit: 40 };
+      let lastCommittedSnapshot = JSON.stringify(state);
+
+      function updateHistoryButtons() {
+        const undoBtn = document.getElementById('topbar-undo-btn');
+        const redoBtn = document.getElementById('topbar-redo-btn');
+        if (undoBtn) undoBtn.disabled = history.past.length === 0;
+        if (redoBtn) redoBtn.disabled = history.future.length === 0;
+      }
+
+      function saveState(showFeedback, opts) {
+        const options = opts || {};
+        const currentSnapshot = JSON.stringify(state);
+        if (!options.skipHistory && currentSnapshot !== lastCommittedSnapshot) {
+          history.past.push(lastCommittedSnapshot);
+          if (history.past.length > history.limit) history.past.shift();
+          history.future = [];
+          lastCommittedSnapshot = currentSnapshot;
+        } else if (options.skipHistory) {
+          lastCommittedSnapshot = currentSnapshot;
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, currentSnapshot);
+        } catch (err) {
+          // Storage unavailable or full
+        }
+        updateSyncIndicator();
+        updateHistoryButtons();
+        if (showFeedback) showToast(showFeedback, !options.noUndoToast && history.past.length > 0);
+      }
+
+      function performUndo() {
+        if (history.past.length === 0) return;
+        history.future.push(lastCommittedSnapshot);
+        const prev = history.past.pop();
+        state = JSON.parse(prev);
+        lastCommittedSnapshot = prev;
+        saveState('Undid last change', { skipHistory: true, noUndoToast: true });
+        applyTheme();
+        renderSidebar();
+        renderCurrentView();
+      }
+
+      function performRedo() {
+        if (history.future.length === 0) return;
+        history.past.push(lastCommittedSnapshot);
+        const next = history.future.pop();
+        state = JSON.parse(next);
+        lastCommittedSnapshot = next;
+        saveState('Redid change', { skipHistory: true, noUndoToast: true });
+        applyTheme();
+        renderSidebar();
+        renderCurrentView();
+      }
+      const todayISO = getTodayISO();
+      const ui = {
+        view: 'dashboard',
+        selectedDate: todayISO,
+        calendarYear: parseISODate(todayISO).getFullYear(),
+        calendarMonth: parseISODate(todayISO).getMonth(),
+        taskTab: 'today', // 'today' | 'upcoming' | 'completed' | 'all'
+        taskCategoryFilter: 'all',
+        taskPriorityFilter: 'all',
+        taskSearch: '',
+        modalDate: null,
+        charts: {},
+        confirmCallback: null,
+        supabaseSession: null,
+        editingMomentId: null,
+        editingCategory: null
+      };
+
+      function getOrCreateRecord(dateISO) {
+        if (!state.records[dateISO]) {
+          state.records[dateISO] = {
+            id: uid('rec'),
+            date: dateISO,
+            rating: null,
+            ratingExplanation: '',
+            summary: {
+              happened: '',
+              accomplished: '',
+              wentWrong: '',
+              learned: ''
+            },
+            personalNotes: '',
+            moments: [],
+            reflection: {
+              bestPart: '',
+              doBetter: '',
+              tomorrowFocus: ''
+            },
+            updatedAt: new Date().toISOString()
+          };
+        }
+        return state.records[dateISO];
+      }
+
+      function hasRecordContent(rec) {
+        if (!rec) return false;
+        if (rec.rating) return true;
+        if (rec.ratingExplanation && rec.ratingExplanation.trim()) return true;
+        if (rec.personalNotes && rec.personalNotes.trim()) return true;
+        if (rec.moments && rec.moments.length > 0) return true;
+        const s = rec.summary || {};
+        if ((s.happened || '').trim() || (s.accomplished || '').trim() || (s.wentWrong || '').trim() || (s.learned || '').trim()) return true;
+        const r = rec.reflection || {};
+        if ((r.bestPart || '').trim() || (r.doBetter || '').trim() || (r.tomorrowFocus || '').trim()) return true;
+        return false;
+      }
+
+      function cleanupEmptyRecord(dateISO) {
+        const rec = state.records[dateISO];
+        if (rec && !hasRecordContent(rec)) {
+          delete state.records[dateISO];
+        }
+      }
+
+      // =========================================================================
+      // THEME ENGINE
+      // =========================================================================
+      const systemDarkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function isDarkActive() {
+        if (state.settings.theme === 'dark') return true;
+        if (state.settings.theme === 'light') return false;
+        return systemDarkQuery.matches;
+      }
+
+      function applyTheme() {
+        const dark = isDarkActive();
+        document.documentElement.classList.toggle('dark', dark);
+        const icon = document.getElementById('topbar-theme-icon');
+        if (icon) {
+          icon.setAttribute('data-lucide', dark ? 'sun' : 'moon');
+          lucide.createIcons();
+        }
+        if (ui.view === 'statistics') {
+          renderStatisticsCharts();
+        }
+      }
+
+      systemDarkQuery.addEventListener('change', () => {
+        if (state.settings.theme === 'system') applyTheme();
+      });
+
+      // =========================================================================
+      // TOAST & CONFIRMATION MODAL
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(message, canUndo) {
+        const el = document.getElementById('toast');
+        const txt = document.getElementById('toast-text');
+        const undoBtn = document.getElementById('toast-undo-btn');
+        if (!el || !txt) return;
+        txt.textContent = message;
+        if (undoBtn) undoBtn.classList.toggle('hidden', !canUndo);
+        el.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+        el.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+          el.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+        }, canUndo ? 4200 : 2200);
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        ui.confirmCallback = onConfirm;
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirm-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        ui.confirmCallback = null;
+      }
+
+      function updateSyncIndicator() {
+        const dot = document.getElementById('sync-dot');
+        const txt = document.getElementById('sync-status-text');
+        if (!dot || !txt) return;
+        if (state.supabase.connected && ui.supabaseSession) {
+          dot.className = 'w-2 h-2 rounded-full bg-indigo-500 shrink-0';
+          txt.textContent = 'Supabase connected';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          txt.textContent = 'Saved locally';
+        }
+      }
+
+      // =========================================================================
+      // SIDEBAR & NAVIGATION
+      // =========================================================================
+      function renderSidebar() {
+        const nav = document.getElementById('sidebar-nav');
+        const sidebar = document.getElementById('sidebar');
+        const collapsed = state.settings.sidebarCollapsed;
+
+        sidebar.classList.toggle('lg:w-60', !collapsed);
+        sidebar.classList.toggle('lg:w-[70px]', collapsed);
+        document.querySelectorAll('.sidebar-label').forEach((el) => {
+          el.classList.toggle('lg:hidden', collapsed);
+        });
+
+        const collapseBtn = document.getElementById('sidebar-collapse-btn');
+        if (collapseBtn) {
+          collapseBtn.innerHTML = `<i data-lucide="${collapsed ? 'panel-left-open' : 'panel-left-close'}" class="w-4 h-4"></i>`;
+        }
+
+        const pendingToday = state.tasks.filter((t) => !t.completed && t.dueDate <= getTodayISO()).length;
+
+        nav.innerHTML = NAV_ITEMS.map((item) => {
+          const active = ui.view === item.id;
+          const badge = item.id === 'tasks' && pendingToday > 0
+            ? `<span class="sidebar-label ${collapsed ? 'lg:hidden' : ''} ml-auto text-[11px] font-medium px-1.5 py-0.5 rounded-md ${active ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">${pendingToday}</span>`
+            : '';
+          return `
+            <button type="button" data-nav="${item.id}" title="${item.label}"
+              class="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                active
+                  ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/70 hover:text-zinc-900 dark:hover:text-zinc-100'
+              } ${collapsed ? 'lg:justify-center lg:px-0' : ''}">
+              <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+              <span class="sidebar-label ${collapsed ? 'lg:hidden' : ''} truncate">${item.label}</span>
+              ${badge}
+            </button>
+          `;
+        }).join('');
+
+        nav.querySelectorAll('[data-nav]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            navigateTo(btn.dataset.nav);
+            closeMobileSidebar();
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      function openMobileSidebar() {
+        document.getElementById('sidebar').classList.remove('-translate-x-full');
+        document.getElementById('mobile-backdrop').classList.remove('hidden');
+      }
+
+      function closeMobileSidebar() {
+        document.getElementById('sidebar').classList.add('-translate-x-full');
+        document.getElementById('mobile-backdrop').classList.add('hidden');
+      }
+
+      function navigateTo(viewId, opts) {
+        ui.view = viewId;
+        if (opts && opts.date) ui.selectedDate = opts.date;
+        const navItem = NAV_ITEMS.find((i) => i.id === viewId);
+        document.getElementById('topbar-title').textContent = navItem ? navItem.label : 'Dashboard';
+        document.getElementById('topbar-date').textContent = `${formatWeekday(getTodayISO())}, ${formatDate(getTodayISO())}`;
+        renderSidebar();
+        renderCurrentView();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+
+      // =========================================================================
+      // ANALYTICS & INSIGHTS COMPUTATION
+      // =========================================================================
+      function computeStats() {
+        const allRecords = Object.values(state.records);
+        const ratedRecords = allRecords.filter((r) => r.rating && RATINGS[r.rating]);
+        const counts = { bad: 0, average: 0, good: 0, excellent: 0 };
+        ratedRecords.forEach((r) => { counts[r.rating] += 1; });
+
+        const totalRated = ratedRecords.length;
+        const now = new Date();
+        const curYear = now.getFullYear();
+        const curMonth = now.getMonth();
+
+        const monthRated = ratedRecords.filter((r) => {
+          const dt = parseISODate(r.date);
+          return dt.getFullYear() === curYear && dt.getMonth() === curMonth;
+        });
+
+        const excellentThisMonth = monthRated.filter((r) => r.rating === 'excellent').length;
+        const goodThisMonth = monthRated.filter((r) => r.rating === 'good').length;
+
+        // Most frequent rating (require at least 3 rated days)
+        let mostFrequent = null;
+        if (totalRated >= 3) {
+          let maxCount = 0;
+          RATING_ORDER.forEach((k) => {
+            if (counts[k] > maxCount) {
+              maxCount = counts[k];
+              mostFrequent = k;
+            }
+          });
+        }
+
+        // Current daily tracking streak (consecutive days ending today or yesterday)
+        let streak = 0;
+        const tISO = getTodayISO();
+        let cursor = state.records[tISO] && state.records[tISO].rating ? tISO : addDaysISO(tISO, -1);
+        while (state.records[cursor] && state.records[cursor].rating) {
+          streak += 1;
+          cursor = addDaysISO(cursor, -1);
+        }
+
+        // Task stats
+        const totalTasks = state.tasks.length;
+        const completedTasks = state.tasks.filter((t) => t.completed).length;
+        const avgTaskCompletion = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : null;
+
+        // Best-rated week (group by ISO week start; require >= 3 rated days in a week)
+        const weekBuckets = {};
+        ratedRecords.forEach((r) => {
+          const dt = parseISODate(r.date);
+          const day = dt.getDay();
+          const diff = day === 0 ? -6 : 1 - day; // Monday start for consistent grouping
+          const weekStart = new Date(dt);
+          weekStart.setDate(dt.getDate() + diff);
+          const wkKey = toISODate(weekStart);
+          if (!weekBuckets[wkKey]) weekBuckets[wkKey] = { start: wkKey, sum: 0, count: 0 };
+          weekBuckets[wkKey].sum += RATINGS[r.rating].score;
+          weekBuckets[wkKey].count += 1;
+        });
+
+        let bestWeek = null;
+        Object.values(weekBuckets).forEach((wk) => {
+          if (wk.count >= 3) {
+            const avg = wk.sum / wk.count;
+            if (!bestWeek || avg > bestWeek.avg) {
+              bestWeek = { start: wk.start, end: addDaysISO(wk.start, 6), avg, count: wk.count };
+            }
+          }
+        });
+
+        return {
+          totalRated,
+          counts,
+          excellentThisMonth,
+          goodThisMonth,
+          mostFrequent,
+          streak,
+          totalTasks,
+          completedTasks,
+          avgTaskCompletion,
+          bestWeek,
+          monthRatedCount: monthRated.length
+        };
+      }
+
+      // =========================================================================
+      // SHARED COMPONENT BUILDERS
+      // =========================================================================
+      function buildRatingCardsHTML(dateISO, compact) {
+        const rec = state.records[dateISO];
+        const currentRating = rec ? rec.rating : null;
+
+        return `
+          <div class="grid grid-cols-2 ${compact ? 'sm:grid-cols-4' : 'md:grid-cols-4'} gap-2.5 sm:gap-3">
+            ${RATING_ORDER.map((key) => {
+              const r = RATINGS[key];
+              const isSelected = currentRating === key;
+              return `
+                <button type="button" data-rate-date="${dateISO}" data-rate-value="${key}"
+                  class="rating-card text-left p-3.5 rounded-xl border ${
+                    isSelected
+                      ? r.cardActiveClass
+                      : 'border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#171921] hover:border-zinc-300 dark:hover:border-zinc-700'
+                  } focus:outline-none">
+                  <div class="flex items-center justify-between gap-2 mb-2">
+                    <span class="w-2.5 h-2.5 rounded-full ${r.dotClass}"></span>
+                    ${isSelected ? '<i data-lucide="check" class="w-3.5 h-3.5 text-zinc-700 dark:text-zinc-200"></i>' : `<i data-lucide="${r.icon}" class="w-3.5 h-3.5 text-zinc-400"></i>`}
+                  </div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">${r.label}</div>
+                  <div class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">${r.desc}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function attachRatingCardListeners(container, onAfterRate) {
+        container.querySelectorAll('[data-rate-date]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const dateISO = btn.dataset.rateDate;
+            const val = btn.dataset.rateValue;
+            const rec = getOrCreateRecord(dateISO);
+            if (rec.rating === val) {
+              rec.rating = null;
+              rec.updatedAt = new Date().toISOString();
+              cleanupEmptyRecord(dateISO);
+              saveState('Rating cleared');
+            } else {
+              rec.rating = val;
+              rec.updatedAt = new Date().toISOString();
+              saveState(`Rated as ${RATINGS[val].label}`);
+            }
+            if (onAfterRate) onAfterRate();
+          });
+        });
+      }
+
+      function buildMiniCalendarHTML(year, monthIndex, compact) {
+        const firstDayMonday = state.settings.firstDayOfWeek === 'monday';
+        const weekdays = firstDayMonday
+          ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+          : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+        const firstOfMonth = new Date(year, monthIndex, 1);
+        const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+        let startOffset = firstOfMonth.getDay();
+        if (firstDayMonday) startOffset = (startOffset + 6) % 7;
+
+        const tISO = getTodayISO();
+        let cells = '';
+        for (let i = 0; i < startOffset; i++) {
+          cells += `<div class="${compact ? 'h-9' : 'min-h-[74px] sm:min-h-[86px]'} rounded-lg"></div>`;
+        }
+
+        for (let day = 1; day <= daysInMonth; day++) {
+          const iso = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const rec = state.records[iso];
+          const rating = rec && rec.rating ? RATINGS[rec.rating] : null;
+          const isToday = iso === tISO;
+          const dayTasks = state.tasks.filter((t) => t.dueDate === iso);
+          const hasJournal = rec && ((rec.personalNotes || '').trim() || (rec.summary && rec.summary.happened && rec.summary.happened.trim()) || (rec.moments && rec.moments.length > 0));
+
+          if (compact) {
+            cells += `
+              <button type="button" data-open-day="${iso}" title="${formatDate(iso)}${rating ? ' — ' + rating.label : ' — Not rated'}"
+                class="h-9 rounded-lg border text-xs font-medium flex flex-col items-center justify-center relative transition-colors ${
+                  rating
+                    ? rating.cellClass
+                    : 'border-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300'
+                } ${isToday ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-[#171921]' : ''}">
+                <span>${day}</span>
+                ${rating ? `<span class="w-1.5 h-1.5 rounded-full ${rating.dotClass} mt-0.5"></span>` : ''}
+              </button>
+            `;
+          } else {
+            cells += `
+              <button type="button" data-open-day="${iso}"
+                class="min-h-[74px] sm:min-h-[86px] p-2 rounded-xl border text-left flex flex-col justify-between transition-all hover:shadow-sm ${
+                  rating
+                    ? rating.cellClass
+                    : 'border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#171921] hover:border-zinc-300 dark:hover:border-zinc-700'
+                } ${isToday ? 'ring-2 ring-indigo-500 ring-offset-1 dark:ring-offset-[#0F1117]' : ''}">
+                <div class="flex items-center justify-between w-full">
+                  <span class="text-xs font-semibold ${isToday ? 'text-indigo-600 dark:text-indigo-400' : ''}">${day}</span>
+                  ${rating ? `<span class="w-2 h-2 rounded-full ${rating.dotClass}"></span>` : ''}
+                </div>
+                <div class="space-y-1 w-full mt-1">
+                  ${rating ? `<div class="text-[11px] font-medium truncate">${rating.short}</div>` : ''}
+                  <div class="flex items-center gap-1.5 text-[10px] opacity-75">
+                    ${hasJournal ? '<span title="Journal entry"><i data-lucide="book-open" class="w-3 h-3"></i></span>' : ''}
+                    ${dayTasks.length > 0 ? `<span title="${dayTasks.length} task(s)" class="inline-flex items-center gap-0.5"><i data-lucide="check-square" class="w-3 h-3"></i>${dayTasks.length}</span>` : ''}
+                  </div>
+                </div>
+              </button>
+            `;
+          }
+        }
+
+        return `
+          <div class="grid grid-cols-7 gap-1.5 mb-2">
+            ${weekdays.map((w) => `<div class="text-center text-[11px] font-medium text-zinc-400 dark:text-zinc-500 py-1">${w}</div>`).join('')}
+          </div>
+          <div class="grid grid-cols-7 gap-1.5">
+            ${cells}
+          </div>
+        `;
+      }
+
+      // =========================================================================
+      // VIEW 1: DASHBOARD
+      // =========================================================================
+      function renderDashboard(container) {
+        const tISO = getTodayISO();
+        const todayRec = state.records[tISO];
+        const todayRating = todayRec && todayRec.rating ? RATINGS[todayRec.rating] : null;
+        const todayTasks = state.tasks.filter((t) => t.dueDate === tISO);
+        const doneToday = todayTasks.filter((t) => t.completed).length;
+        const todayPct = todayTasks.length > 0 ? Math.round((doneToday / todayTasks.length) * 100) : 0;
+        const stats = computeStats();
+        const nameSuffix = state.settings.displayName.trim() ? `, ${escapeHtml(state.settings.displayName.trim())}` : '';
+
+        // Recent rated days
+        const recentRated = Object.values(state.records)
+          .filter((r) => r.rating && RATINGS[r.rating])
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 6);
+
+        container.innerHTML = `
+          <div class="space-y-6 fade-in">
+            <!-- Greeting Header -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <p class="text-xs font-medium uppercase tracking-wider text-indigo-600 dark:text-indigo-400">${formatWeekday(tISO)} &middot; ${formatDate(tISO)}</p>
+                <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 mt-1">${getGreeting()}${nameSuffix}</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                ${todayRating
+                  ? `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border ${todayRating.badgeClass}">
+                      <span class="w-2 h-2 rounded-full ${todayRating.dotClass}"></span>
+                      Today: ${todayRating.label}
+                    </span>`
+                  : `<span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] text-zinc-500 dark:text-zinc-400">
+                      <span class="w-2 h-2 rounded-full bg-zinc-300 dark:bg-zinc-600"></span>
+                      Today not rated yet
+                    </span>`
+                }
+              </div>
+            </div>
+
+            <!-- Today's Rating Card -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+              <div class="flex items-center justify-between gap-2 mb-3.5">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">How is today going?</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">Select one rating for today. You can update it anytime.</p>
+                </div>
+                <div class="flex items-center gap-3 shrink-0">
+                  ${todayRating ? '<button type="button" id="dash-clear-rating" class="text-xs font-medium text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Clear</button>' : ''}
+                  <button type="button" id="dash-open-tracker" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Full tracker &rarr;</button>
+                </div>
+              </div>
+              <div id="dash-rating-cards">${buildRatingCardsHTML(tISO, true)}</div>
+              <div class="mt-3.5">
+                <input id="dash-rating-reason" type="text" value="${escapeHtml(todayRec ? todayRec.ratingExplanation : '')}"
+                  placeholder="Optional: Why did today feel this way? (auto-saves)"
+                  class="w-full px-3.5 py-2 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              </div>
+            </section>
+
+            <!-- Main Row: Today's Tasks & Quick Journal -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Today's Tasks -->
+              <section class="lg:col-span-7 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Today's Tasks</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">${doneToday} of ${todayTasks.length} completed</p>
+                  </div>
+                  <button type="button" id="dash-goto-tasks" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Manage all &rarr;</button>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="mb-4">
+                  <div class="flex items-center justify-between text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-1.5">
+                    <span>Daily Progress</span>
+                    <span>${todayPct}%</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 overflow-hidden">
+                    <div class="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300" style="width: ${todayPct}%"></div>
+                  </div>
+                </div>
+
+                <!-- Quick Add Inline -->
+                <form id="dash-quick-task-form" class="flex items-center gap-2 mb-3.5">
+                  <input id="dash-quick-task-input" type="text" placeholder="Add a task for today..."
+                    class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                  <button type="submit" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90 transition-opacity shrink-0">Add</button>
+                </form>
+
+                <!-- Task List -->
+                <div class="space-y-2 flex-1">
+                  ${todayTasks.length === 0
+                    ? `<div class="py-7 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400">No tasks scheduled for today yet.</p>
+                      </div>`
+                    : todayTasks.slice(0, 6).map((task) => {
+                        const pr = PRIORITIES[task.priority] || PRIORITIES.medium;
+                        return `
+                          <div class="flex items-center gap-3 px-3 py-2.5 rounded-xl border border-zinc-100 dark:border-zinc-800/80 hover:bg-zinc-50/80 dark:hover:bg-zinc-800/40 transition-colors">
+                            <input type="checkbox" class="task-checkbox" data-toggle-task="${task.id}" ${task.completed ? 'checked' : ''} />
+                            <div class="min-w-0 flex-1">
+                              <div class="text-sm ${task.completed ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-800 dark:text-zinc-100'} truncate">${escapeHtml(task.title)}</div>
+                            </div>
+                            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">${escapeHtml(task.category)}</span>
+                            <span class="w-2 h-2 rounded-full ${pr.dot} shrink-0" title="${pr.label} priority"></span>
+                            <button type="button" data-dash-edit-task="${task.id}" title="Edit task" class="text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 p-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                          </div>
+                        `;
+                      }).join('')
+                  }
+                  ${todayTasks.length > 6 ? `<p class="text-xs text-zinc-400 pt-1">+${todayTasks.length - 6} more tasks in Tasks view</p>` : ''}
+                </div>
+              </section>
+
+              <!-- Quick Daily Journal -->
+              <section class="lg:col-span-5 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Quick Daily Journal</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Capture a quick thought or highlight</p>
+                  </div>
+                  <button type="button" id="dash-open-journal" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Full journal &rarr;</button>
+                </div>
+                <textarea id="dash-quick-journal" rows="7" placeholder="What happened today? Write freely — changes save automatically to today's journal..."
+                  class="flex-1 w-full p-3.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none leading-relaxed">${escapeHtml(todayRec ? todayRec.personalNotes : '')}</textarea>
+                <div class="mt-2.5 flex items-center justify-between text-[11px] text-zinc-400">
+                  <span id="dash-journal-status">${todayRec && todayRec.personalNotes ? 'Synced with today\'s journal' : 'Auto-saves as you type'}</span>
+                  <div class="flex items-center gap-3">
+                    ${todayRec && todayRec.personalNotes ? '<button type="button" id="dash-clear-journal-btn" class="font-medium text-zinc-500 hover:text-red-500">Clear / Rewrite</button>' : ''}
+                    <button type="button" id="dash-save-journal-btn" class="font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Save now</button>
+                  </div>
+                </div>
+              </section>
+            </div>
+
+            <!-- Bottom Row: Compact Calendar + Recent Ratings & Overview -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <!-- Monthly Calendar -->
+              <section class="lg:col-span-7 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">${formatMonthYear(ui.calendarYear, ui.calendarMonth)}</h3>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400">Click any date to view its full record</p>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button type="button" id="dash-cal-prev" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                    <button type="button" id="dash-cal-next" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                  </div>
+                </div>
+                <div id="dash-calendar-grid">${buildMiniCalendarHTML(ui.calendarYear, ui.calendarMonth, true)}</div>
+                <div class="mt-4 pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+                  ${RATING_ORDER.map((k) => `<span class="inline-flex items-center gap-1.5"><span class="w-2 h-2 rounded-full ${RATINGS[k].dotClass}"></span>${RATINGS[k].short}</span>`).join('')}
+                </div>
+              </section>
+
+              <!-- Recent Ratings & Productivity Snapshot -->
+              <section class="lg:col-span-5 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Recent Daily Ratings</h3>
+                    <button type="button" id="dash-goto-stats" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">Insights &rarr;</button>
+                  </div>
+                  ${recentRated.length === 0
+                    ? `<div class="py-6 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">
+                        <p class="text-xs text-zinc-500 dark:text-zinc-400">Rate your first day above to start building your timeline.</p>
+                      </div>`
+                    : `<div class="space-y-2">
+                        ${recentRated.map((r) => {
+                          const rt = RATINGS[r.rating];
+                          return `
+                            <button type="button" data-open-day="${r.date}" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-zinc-100 dark:border-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 transition-colors text-left">
+                              <div class="min-w-0">
+                                <div class="text-xs font-medium text-zinc-800 dark:text-zinc-200">${formatDate(r.date)}</div>
+                                ${r.ratingExplanation ? `<div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">${escapeHtml(r.ratingExplanation)}</div>` : ''}
+                              </div>
+                              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium border shrink-0 ${rt.badgeClass}">
+                                <span class="w-1.5 h-1.5 rounded-full ${rt.dotClass}"></span>${rt.short}
+                              </span>
+                            </button>
+                          `;
+                        }).join('')}
+                      </div>`
+                  }
+                </div>
+
+                <!-- Compact Productivity Strip -->
+                <div class="grid grid-cols-3 gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+                  <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 text-center">
+                    <div class="text-base font-bold text-zinc-900 dark:text-zinc-100">${stats.streak}</div>
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Day Streak</div>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 text-center">
+                    <div class="text-base font-bold text-zinc-900 dark:text-zinc-100">${stats.totalRated}</div>
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Days Rated</div>
+                  </div>
+                  <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 text-center">
+                    <div class="text-base font-bold text-zinc-900 dark:text-zinc-100">${stats.avgTaskCompletion !== null ? stats.avgTaskCompletion + '%' : '—'}</div>
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Task Rate</div>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+
+        // Listeners
+        attachRatingCardListeners(container, () => renderCurrentView());
+
+        let reasonTimer = null;
+        document.getElementById('dash-rating-reason').addEventListener('input', (e) => {
+          const rec = getOrCreateRecord(tISO);
+          rec.ratingExplanation = e.target.value;
+          rec.updatedAt = new Date().toISOString();
+          clearTimeout(reasonTimer);
+          reasonTimer = setTimeout(() => { cleanupEmptyRecord(tISO); saveState(); }, 350);
+        });
+
+        let journalTimer = null;
+        const quickJournalEl = document.getElementById('dash-quick-journal');
+        const journalStatusEl = document.getElementById('dash-journal-status');
+        quickJournalEl.addEventListener('input', (e) => {
+          const rec = getOrCreateRecord(tISO);
+          rec.personalNotes = e.target.value;
+          rec.updatedAt = new Date().toISOString();
+          journalStatusEl.textContent = 'Saving...';
+          clearTimeout(journalTimer);
+          journalTimer = setTimeout(() => {
+            cleanupEmptyRecord(tISO);
+            saveState();
+            journalStatusEl.textContent = 'Saved just now';
+          }, 400);
+        });
+
+        const dashClearRating = document.getElementById('dash-clear-rating');
+        if (dashClearRating) {
+          dashClearRating.addEventListener('click', () => {
+            if (state.records[tISO]) {
+              state.records[tISO].rating = null;
+              state.records[tISO].ratingExplanation = '';
+              cleanupEmptyRecord(tISO);
+              saveState("Today's rating cleared");
+              renderCurrentView();
+            }
+          });
+        }
+
+        const dashClearJournal = document.getElementById('dash-clear-journal-btn');
+        if (dashClearJournal) {
+          dashClearJournal.addEventListener('click', () => {
+            if (state.records[tISO]) {
+              state.records[tISO].personalNotes = '';
+              cleanupEmptyRecord(tISO);
+              saveState('Quick note cleared');
+              renderCurrentView();
+            }
+          });
+        }
+
+        container.querySelectorAll('[data-dash-edit-task]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const task = state.tasks.find((t) => t.id === btn.dataset.dashEditTask);
+            if (task) openTaskModal(task);
+          });
+        });
+
+        document.getElementById('dash-save-journal-btn').addEventListener('click', () => {
+          const rec = getOrCreateRecord(tISO);
+          rec.personalNotes = quickJournalEl.value;
+          rec.updatedAt = new Date().toISOString();
+          cleanupEmptyRecord(tISO);
+          saveState('Journal saved');
+          journalStatusEl.textContent = 'Saved';
+        });
+
+        document.getElementById('dash-quick-task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const input = document.getElementById('dash-quick-task-input');
+          const title = input.value.trim();
+          if (!title) return;
+          state.tasks.unshift({
+            id: uid('task'),
+            title,
+            description: '',
+            category: state.categories[0] || 'Personal',
+            priority: 'medium',
+            dueDate: tISO,
+            completed: false,
+            createdAt: new Date().toISOString(),
+            completedAt: null
+          });
+          saveState('Task added for today');
+          renderSidebar();
+          renderCurrentView();
+        });
+
+        container.querySelectorAll('[data-toggle-task]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const task = state.tasks.find((t) => t.id === cb.dataset.toggleTask);
+            if (!task) return;
+            task.completed = cb.checked;
+            task.completedAt = cb.checked ? new Date().toISOString() : null;
+            saveState(cb.checked ? 'Task completed' : 'Task reopened');
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        document.getElementById('dash-open-tracker').addEventListener('click', () => navigateTo('tracker', { date: tISO }));
+        document.getElementById('dash-open-journal').addEventListener('click', () => navigateTo('journal', { date: tISO }));
+        document.getElementById('dash-goto-tasks').addEventListener('click', () => navigateTo('tasks'));
+        document.getElementById('dash-goto-stats').addEventListener('click', () => navigateTo('statistics'));
+
+        document.getElementById('dash-cal-prev').addEventListener('click', () => {
+          ui.calendarMonth -= 1;
+          if (ui.calendarMonth < 0) { ui.calendarMonth = 11; ui.calendarYear -= 1; }
+          renderCurrentView();
+        });
+        document.getElementById('dash-cal-next').addEventListener('click', () => {
+          ui.calendarMonth += 1;
+          if (ui.calendarMonth > 11) { ui.calendarMonth = 0; ui.calendarYear += 1; }
+          renderCurrentView();
+        });
+
+        container.querySelectorAll('[data-open-day]').forEach((btn) => {
+          btn.addEventListener('click', () => openDayModal(btn.dataset.openDay));
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // VIEW 2: DAILY TRACKER
+      // =========================================================================
+      function renderDailyTracker(container) {
+        const dISO = ui.selectedDate;
+        const rec = state.records[dISO];
+        const ratingObj = rec && rec.rating ? RATINGS[rec.rating] : null;
+        const dayTasks = state.tasks.filter((t) => t.dueDate === dISO);
+        const doneCount = dayTasks.filter((t) => t.completed).length;
+
+        container.innerHTML = `
+          <div class="space-y-6 fade-in max-w-4xl">
+            <!-- Date Navigator -->
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+              <div class="flex items-center gap-2">
+                <button type="button" id="tr-prev-day" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                <input id="tr-date-picker" type="date" value="${dISO}" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                <button type="button" id="tr-next-day" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                ${dISO !== getTodayISO() ? `<button type="button" id="tr-jump-today" class="ml-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-950">Today</button>` : ''}
+              </div>
+              <div class="text-right">
+                <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">${formatWeekday(dISO)}</div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">${formatDate(dISO)}</div>
+              </div>
+            </div>
+
+            <!-- Rating Section -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-semibold text-zinc-900 dark:text-zinc-100">Daily Life Rating</h2>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">Evaluate how ${dISO === getTodayISO() ? 'today' : formatDate(dISO)} went overall.</p>
+                </div>
+                ${ratingObj ? `<button type="button" id="tr-clear-rating" class="text-xs text-zinc-500 hover:text-red-600 dark:hover:text-red-400">Clear rating</button>` : ''}
+              </div>
+
+              ${buildRatingCardsHTML(dISO, false)}
+
+              <div>
+                <label for="tr-explanation" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Reason / Explanation (optional)</label>
+                <textarea id="tr-explanation" rows="3" placeholder="e.g., Completed important tasks, learned something new, and spent time productively."
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm text-zinc-800 dark:text-zinc-200 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 resize-none">${escapeHtml(rec ? rec.ratingExplanation : '')}</textarea>
+              </div>
+            </section>
+
+            <!-- Day Tasks & Journal Link -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Tasks for this Day (${doneCount}/${dayTasks.length})</h3>
+                  <button type="button" id="tr-add-task" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline">+ Add task</button>
+                </div>
+                ${dayTasks.length === 0
+                  ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 py-4 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">No tasks due on this date.</p>`
+                  : `<div class="space-y-2">
+                      ${dayTasks.map((t) => `
+                        <div class="flex items-center gap-2.5 p-2.5 rounded-xl border border-zinc-100 dark:border-zinc-800/80">
+                          <input type="checkbox" class="task-checkbox" data-toggle-task="${t.id}" ${t.completed ? 'checked' : ''} />
+                          <span class="text-sm flex-1 truncate ${t.completed ? 'line-through text-zinc-400' : 'text-zinc-800 dark:text-zinc-200'}">${escapeHtml(t.title)}</span>
+                          <span class="w-2 h-2 rounded-full ${(PRIORITIES[t.priority] || PRIORITIES.medium).dot}"></span>
+                        </div>
+                      `).join('')}
+                    </div>`
+                }
+              </section>
+
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Daily Journal & Moments</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+                    ${rec && (rec.personalNotes || (rec.moments && rec.moments.length))
+                      ? `Recorded ${(rec.personalNotes || '').trim().split(/\s+/).filter(Boolean).length} note words and ${(rec.moments || []).length} important moment(s).`
+                      : 'No journal notes or memorable moments recorded for this date yet.'}
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="tr-open-journal" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Open Journal Entry &rarr;</button>
+                  ${rec && hasRecordContent(rec) ? `<button type="button" id="tr-delete-record" class="px-3.5 py-2 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-medium hover:bg-red-50 dark:hover:bg-red-950/30">Delete Record</button>` : ''}
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+
+        attachRatingCardListeners(container, () => renderCurrentView());
+
+        document.getElementById('tr-prev-day').addEventListener('click', () => {
+          ui.selectedDate = addDaysISO(dISO, -1);
+          renderCurrentView();
+        });
+        document.getElementById('tr-next-day').addEventListener('click', () => {
+          ui.selectedDate = addDaysISO(dISO, 1);
+          renderCurrentView();
+        });
+        document.getElementById('tr-date-picker').addEventListener('change', (e) => {
+          if (e.target.value) { ui.selectedDate = e.target.value; renderCurrentView(); }
+        });
+        const jumpBtn = document.getElementById('tr-jump-today');
+        if (jumpBtn) jumpBtn.addEventListener('click', () => { ui.selectedDate = getTodayISO(); renderCurrentView(); });
+
+        const clearBtn = document.getElementById('tr-clear-rating');
+        if (clearBtn) {
+          clearBtn.addEventListener('click', () => {
+            if (state.records[dISO]) {
+              state.records[dISO].rating = null;
+              cleanupEmptyRecord(dISO);
+              saveState('Rating cleared');
+              renderCurrentView();
+            }
+          });
+        }
+
+        let expTimer = null;
+        document.getElementById('tr-explanation').addEventListener('input', (e) => {
+          const r = getOrCreateRecord(dISO);
+          r.ratingExplanation = e.target.value;
+          r.updatedAt = new Date().toISOString();
+          clearTimeout(expTimer);
+          expTimer = setTimeout(() => { cleanupEmptyRecord(dISO); saveState(); }, 350);
+        });
+
+        document.getElementById('tr-add-task').addEventListener('click', () => openTaskModal(null, dISO));
+        document.getElementById('tr-open-journal').addEventListener('click', () => navigateTo('journal', { date: dISO }));
+
+        const delBtn = document.getElementById('tr-delete-record');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            openConfirm('Delete Daily Record?', `This will permanently remove the rating, journal, and moments for ${formatDate(dISO)}.`, () => {
+              delete state.records[dISO];
+              saveState('Daily record deleted');
+              renderCurrentView();
+            });
+          });
+        }
+
+        container.querySelectorAll('[data-toggle-task]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const task = state.tasks.find((t) => t.id === cb.dataset.toggleTask);
+            if (!task) return;
+            task.completed = cb.checked;
+            task.completedAt = cb.checked ? new Date().toISOString() : null;
+            saveState();
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // VIEW 3: CALENDAR
+      // =========================================================================
+      function renderCalendarView(container) {
+        const monthPrefix = `${ui.calendarYear}-${String(ui.calendarMonth + 1).padStart(2, '0')}`;
+        const monthRecords = Object.values(state.records).filter((r) => r.date.startsWith(monthPrefix) && r.rating);
+        const monthCounts = { bad: 0, average: 0, good: 0, excellent: 0 };
+        monthRecords.forEach((r) => { if (monthCounts[r.rating] !== undefined) monthCounts[r.rating] += 1; });
+
+        container.innerHTML = `
+          <div class="space-y-5 fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-bold text-zinc-900 dark:text-zinc-100">${formatMonthYear(ui.calendarYear, ui.calendarMonth)}</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${monthRecords.length} day${monthRecords.length === 1 ? '' : 's'} rated this month &middot; Click any date to inspect or edit</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" id="cal-prev" class="w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] inline-flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                <button type="button" id="cal-today" class="px-3.5 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Today</button>
+                <button type="button" id="cal-next" class="w-9 h-9 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#171921] inline-flex items-center justify-center text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+              </div>
+            </div>
+
+            <!-- Legend & Month Pills -->
+            <div class="flex flex-wrap items-center gap-2">
+              ${RATING_ORDER.map((k) => {
+                const rt = RATINGS[k];
+                return `
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border ${rt.badgeClass}">
+                    <span class="w-2 h-2 rounded-full ${rt.dotClass}"></span>
+                    ${rt.label}: ${monthCounts[k]}
+                  </span>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Full Calendar Grid -->
+            <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+              ${buildMiniCalendarHTML(ui.calendarYear, ui.calendarMonth, false)}
+            </div>
+          </div>
+        `;
+
+        document.getElementById('cal-prev').addEventListener('click', () => {
+          ui.calendarMonth -= 1;
+          if (ui.calendarMonth < 0) { ui.calendarMonth = 11; ui.calendarYear -= 1; }
+          renderCurrentView();
+        });
+        document.getElementById('cal-next').addEventListener('click', () => {
+          ui.calendarMonth += 1;
+          if (ui.calendarMonth > 11) { ui.calendarMonth = 0; ui.calendarYear += 1; }
+          renderCurrentView();
+        });
+        document.getElementById('cal-today').addEventListener('click', () => {
+          const t = parseISODate(getTodayISO());
+          ui.calendarYear = t.getFullYear();
+          ui.calendarMonth = t.getMonth();
+          renderCurrentView();
+        });
+
+        container.querySelectorAll('[data-open-day]').forEach((btn) => {
+          btn.addEventListener('click', () => openDayModal(btn.dataset.openDay));
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // VIEW 4: DAILY JOURNAL & ACTIVITY TRACKER
+      // =========================================================================
+      function renderJournalView(container) {
+        const dISO = ui.selectedDate;
+        const rec = state.records[dISO] || {
+          summary: { happened: '', accomplished: '', wentWrong: '', learned: '' },
+          personalNotes: '',
+          moments: [],
+          reflection: { bestPart: '', doBetter: '', tomorrowFocus: '' }
+        };
+        const s = rec.summary || {};
+        const r = rec.reflection || {};
+        const moments = Array.isArray(rec.moments) ? rec.moments : [];
+
+        const pastEntries = Object.values(state.records)
+          .filter((item) => hasRecordContent(item))
+          .sort((a, b) => b.date.localeCompare(a.date));
+
+        container.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 fade-in">
+            <!-- Main Editor -->
+            <div class="lg:col-span-8 space-y-5">
+              <!-- Date Header -->
+              <div class="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm">
+                <div class="flex items-center gap-2">
+                  <button type="button" id="j-prev-day" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+                  <input id="j-date-picker" type="date" value="${dISO}" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-xs sm:text-sm font-medium text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  <button type="button" id="j-next-day" class="w-8 h-8 rounded-lg border border-zinc-200 dark:border-zinc-800 inline-flex items-center justify-center text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="j-save-indicator" class="text-xs text-zinc-400 hidden sm:inline">Auto-saves</span>
+                  ${hasRecordContent(rec) ? '<button type="button" id="j-clear-entry-btn" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Clear &amp; Rewrite</button>' : ''}
+                  <button type="button" id="j-save-btn" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Save Entry</button>
+                </div>
+              </div>
+
+              <!-- A. Daily Summary -->
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Daily Summary</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">${formatWeekday(dISO)}, ${formatDate(dISO)}</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div>
+                    <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What happened today?</label>
+                    <textarea data-jfield="summary.happened" rows="3" placeholder="Key events or flow of the day..." class="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none">${escapeHtml(s.happened || '')}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What did I accomplish?</label>
+                    <textarea data-jfield="summary.accomplished" rows="3" placeholder="Wins, progress, or finished work..." class="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none">${escapeHtml(s.accomplished || '')}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What went wrong?</label>
+                    <textarea data-jfield="summary.wentWrong" rows="3" placeholder="Friction, setbacks, or distractions..." class="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none">${escapeHtml(s.wentWrong || '')}</textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What did I learn today?</label>
+                    <textarea data-jfield="summary.learned" rows="3" placeholder="Insights, concepts, or personal takeaways..." class="w-full p-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 resize-none">${escapeHtml(s.learned || '')}</textarea>
+                  </div>
+                </div>
+              </section>
+
+              <!-- B. Personal Notes -->
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Personal Notes</h3>
+                  <span id="j-word-count" class="text-[11px] text-zinc-400">${(rec.personalNotes || '').trim().split(/\s+/).filter(Boolean).length} words</span>
+                </div>
+                <textarea id="j-personal-notes" data-jfield="personalNotes" rows="8" placeholder="Write freely about your day, thoughts, ideas, or anything you want to remember..."
+                  class="w-full p-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500/30">${escapeHtml(rec.personalNotes || '')}</textarea>
+              </section>
+
+              <!-- C. Important Moments -->
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Important Moments</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">Save memorable experiences or milestones from this day.</p>
+                </div>
+                <form id="j-moment-form" class="space-y-2.5">
+                  <input id="j-moment-title" type="text" placeholder="Moment title (e.g., Finished prototype test, Evening walk)" class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                  <div class="flex gap-2">
+                    <input id="j-moment-desc" type="text" placeholder="Short description (optional)" class="flex-1 px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90 shrink-0">Add Moment</button>
+                  </div>
+                </form>
+
+                <div class="space-y-2">
+                  ${moments.length === 0
+                    ? `<p class="text-xs text-zinc-400 text-center py-3">No moments added for this day yet.</p>`
+                    : moments.map((m) => {
+                        if (ui.editingMomentId === m.id) {
+                          return `
+                            <form data-save-moment-form="${m.id}" class="p-3 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2">
+                              <input type="text" name="title" required value="${escapeHtml(m.title)}" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                              <input type="text" name="description" value="${escapeHtml(m.description || '')}" placeholder="Description (optional)" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                              <div class="flex items-center justify-end gap-2">
+                                <button type="button" data-cancel-edit-moment class="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-600 dark:text-zinc-300">Cancel</button>
+                                <button type="submit" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-medium">Save</button>
+                              </div>
+                            </form>
+                          `;
+                        }
+                        return `
+                          <div class="flex items-start justify-between gap-3 p-3 rounded-xl border border-zinc-100 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40">
+                            <div class="min-w-0">
+                              <div class="text-sm font-medium text-zinc-900 dark:text-zinc-100">${escapeHtml(m.title)}</div>
+                              ${m.description ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(m.description)}</p>` : ''}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                              <button type="button" data-edit-moment="${m.id}" title="Rewrite moment" class="text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 p-1"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                              <button type="button" data-del-moment="${m.id}" title="Remove moment" class="text-zinc-400 hover:text-red-500 p-1"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')
+                  }
+                </div>
+              </section>
+
+              <!-- D. Daily Reflection -->
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3.5">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Daily Reflection</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">Optional end-of-day reflection prompts.</p>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What was the best part of today?</label>
+                  <input type="text" data-jfield="reflection.bestPart" value="${escapeHtml(r.bestPart || '')}" placeholder="Highlight of the day..." class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What could I have done better?</label>
+                  <input type="text" data-jfield="reflection.doBetter" value="${escapeHtml(r.doBetter || '')}" placeholder="One small improvement..." class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">What should I focus on tomorrow?</label>
+                  <input type="text" data-jfield="reflection.tomorrowFocus" value="${escapeHtml(r.tomorrowFocus || '')}" placeholder="Top priority for tomorrow..." class="w-full px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                </div>
+              </section>
+            </div>
+
+            <!-- Right Rail: Past Entries -->
+            <aside class="lg:col-span-4 space-y-4">
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm sticky top-24">
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Saved Entries</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-3.5">${pastEntries.length} recorded day${pastEntries.length === 1 ? '' : 's'}</p>
+                <div class="space-y-1.5 max-h-[60vh] overflow-y-auto pr-1">
+                  ${pastEntries.length === 0
+                    ? `<p class="text-xs text-zinc-400 py-6 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-xl">Your saved daily entries will appear here.</p>`
+                    : pastEntries.map((entry) => {
+                        const isSel = entry.date === dISO;
+                        const rt = entry.rating ? RATINGS[entry.rating] : null;
+                        const preview = (entry.personalNotes || (entry.summary && entry.summary.happened) || entry.ratingExplanation || '').trim();
+                        return `
+                          <button type="button" data-select-jdate="${entry.date}"
+                            class="w-full text-left p-3 rounded-xl border transition-colors ${
+                              isSel
+                                ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-700/70 dark:bg-indigo-950/40'
+                                : 'border-zinc-100 dark:border-zinc-800/80 hover:bg-zinc-50 dark:hover:bg-zinc-800/50'
+                            }">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">${formatDate(entry.date)}</span>
+                              ${rt ? `<span class="w-2 h-2 rounded-full ${rt.dotClass}"></span>` : ''}
+                            </div>
+                            <p class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate mt-0.5">${preview ? escapeHtml(preview) : (rt ? rt.label : 'Entry saved')}</p>
+                          </button>
+                        `;
+                      }).join('')
+                  }
+                </div>
+              </div>
+            </aside>
+          </div>
+        `;
+
+        // Listeners
+        document.getElementById('j-prev-day').addEventListener('click', () => { ui.selectedDate = addDaysISO(dISO, -1); renderCurrentView(); });
+        document.getElementById('j-next-day').addEventListener('click', () => { ui.selectedDate = addDaysISO(dISO, 1); renderCurrentView(); });
+        document.getElementById('j-date-picker').addEventListener('change', (e) => {
+          if (e.target.value) { ui.selectedDate = e.target.value; renderCurrentView(); }
+        });
+
+        let jTimer = null;
+        const indicator = document.getElementById('j-save-indicator');
+        function writeJournalField(path, val) {
+          const record = getOrCreateRecord(dISO);
+          if (path === 'personalNotes') {
+            record.personalNotes = val;
+            const wc = document.getElementById('j-word-count');
+            if (wc) wc.textContent = `${val.trim().split(/\s+/).filter(Boolean).length} words`;
+          } else {
+            const [group, key] = path.split('.');
+            if (!record[group]) record[group] = {};
+            record[group][key] = val;
+          }
+          record.updatedAt = new Date().toISOString();
+          indicator.textContent = 'Saving...';
+          clearTimeout(jTimer);
+          jTimer = setTimeout(() => {
+            cleanupEmptyRecord(dISO);
+            saveState();
+            indicator.textContent = 'Saved';
+          }, 350);
+        }
+
+        container.querySelectorAll('[data-jfield]').forEach((el) => {
+          el.addEventListener('input', (e) => writeJournalField(el.dataset.jfield, e.target.value));
+        });
+
+        document.getElementById('j-save-btn').addEventListener('click', () => {
+          container.querySelectorAll('[data-jfield]').forEach((el) => {
+            const path = el.dataset.jfield;
+            const record = getOrCreateRecord(dISO);
+            if (path === 'personalNotes') record.personalNotes = el.value;
+            else {
+              const [group, key] = path.split('.');
+              if (!record[group]) record[group] = {};
+              record[group][key] = el.value;
+            }
+            record.updatedAt = new Date().toISOString();
+          });
+          cleanupEmptyRecord(dISO);
+          saveState('Journal entry saved');
+          indicator.textContent = 'Saved';
+          renderCurrentView();
+        });
+
+        document.getElementById('j-moment-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const titleEl = document.getElementById('j-moment-title');
+          const descEl = document.getElementById('j-moment-desc');
+          const title = titleEl.value.trim();
+          if (!title) return;
+          const record = getOrCreateRecord(dISO);
+          if (!Array.isArray(record.moments)) record.moments = [];
+          record.moments.push({
+            id: uid('mom'),
+            title,
+            description: descEl.value.trim(),
+            createdAt: new Date().toISOString()
+          });
+          record.updatedAt = new Date().toISOString();
+          saveState('Important moment added');
+          renderCurrentView();
+        });
+
+        const clearJournalBtn = document.getElementById('j-clear-entry-btn');
+        if (clearJournalBtn) {
+          clearJournalBtn.addEventListener('click', () => {
+            const record = state.records[dISO];
+            if (!record) return;
+            record.summary = { happened: '', accomplished: '', wentWrong: '', learned: '' };
+            record.personalNotes = '';
+            record.moments = [];
+            record.reflection = { bestPart: '', doBetter: '', tomorrowFocus: '' };
+            record.updatedAt = new Date().toISOString();
+            cleanupEmptyRecord(dISO);
+            saveState('Journal cleared for rewrite');
+            renderCurrentView();
+          });
+        }
+
+        container.querySelectorAll('[data-edit-moment]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.editingMomentId = btn.dataset.editMoment;
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-cancel-edit-moment]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.editingMomentId = null;
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-save-moment-form]').forEach((form) => {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const record = state.records[dISO];
+            if (!record) return;
+            const moment = (record.moments || []).find((m) => m.id === form.dataset.saveMomentForm);
+            if (!moment) return;
+            const newTitle = form.elements.title.value.trim();
+            if (!newTitle) return;
+            moment.title = newTitle;
+            moment.description = form.elements.description.value.trim();
+            record.updatedAt = new Date().toISOString();
+            ui.editingMomentId = null;
+            saveState('Moment updated');
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-del-moment]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const record = state.records[dISO];
+            if (!record) return;
+            record.moments = (record.moments || []).filter((m) => m.id !== btn.dataset.delMoment);
+            cleanupEmptyRecord(dISO);
+            saveState('Moment removed');
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-select-jdate]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.selectedDate = btn.dataset.selectJdate;
+            renderCurrentView();
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // VIEW 5: MINI TASK MANAGER
+      // =========================================================================
+      function renderTasksView(container) {
+        const tISO = getTodayISO();
+        const total = state.tasks.length;
+        const completed = state.tasks.filter((t) => t.completed).length;
+        const pending = total - completed;
+        const overdue = state.tasks.filter((t) => !t.completed && t.dueDate < tISO).length;
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+        // Filter tasks by view tab
+        let filtered = state.tasks.filter((t) => {
+          if (ui.taskTab === 'today') return t.dueDate === tISO || (!t.completed && t.dueDate < tISO);
+          if (ui.taskTab === 'upcoming') return !t.completed && t.dueDate > tISO;
+          if (ui.taskTab === 'completed') return t.completed;
+          return true;
+        });
+
+        if (ui.taskCategoryFilter !== 'all') {
+          filtered = filtered.filter((t) => t.category === ui.taskCategoryFilter);
+        }
+        if (ui.taskPriorityFilter !== 'all') {
+          filtered = filtered.filter((t) => t.priority === ui.taskPriorityFilter);
+        }
+        if (ui.taskSearch.trim()) {
+          const q = ui.taskSearch.trim().toLowerCase();
+          filtered = filtered.filter((t) => t.title.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q));
+        }
+
+        const priorityWeight = { high: 0, medium: 1, low: 2 };
+        filtered.sort((a, b) => {
+          if (a.completed !== b.completed) return a.completed ? 1 : -1;
+          if (a.dueDate !== b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+          return (priorityWeight[a.priority] ?? 1) - (priorityWeight[b.priority] ?? 1);
+        });
+
+        const tabs = [
+          { id: 'today', label: "Today's Tasks" },
+          { id: 'upcoming', label: 'Upcoming' },
+          { id: 'completed', label: 'Completed' },
+          { id: 'all', label: 'All Tasks' }
+        ];
+
+        container.innerHTML = `
+          <div class="space-y-5 fade-in">
+            <!-- Summary Metrics -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4">
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Total Tasks</div>
+                <div class="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">${total}</div>
+              </div>
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4">
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Completed</div>
+                <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${completed}</div>
+              </div>
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4">
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Pending ${overdue > 0 ? `<span class="text-red-500">(${overdue} overdue)</span>` : ''}</div>
+                <div class="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">${pending}</div>
+              </div>
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4">
+                <div class="flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                  <span>Completion</span>
+                  <span class="font-semibold text-indigo-600 dark:text-indigo-400">${pct}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-zinc-100 dark:bg-zinc-800 mt-3 overflow-hidden">
+                  <div class="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Controls Bar -->
+            <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 shadow-sm space-y-3.5">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${tabs.map((tab) => `
+                    <button type="button" data-task-tab="${tab.id}"
+                      class="px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                        ui.taskTab === tab.id
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-zinc-100 dark:bg-zinc-800/80 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
+                      }">${tab.label}</button>
+                  `).join('')}
+                </div>
+                <button type="button" id="tasks-new-btn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Task
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <input id="tasks-search" type="text" value="${escapeHtml(ui.taskSearch)}" placeholder="Search tasks..."
+                  class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                <select id="tasks-cat-filter" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none">
+                  <option value="all">All Categories</option>
+                  ${state.categories.map((c) => `<option value="${escapeHtml(c)}" ${ui.taskCategoryFilter === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+                </select>
+                <select id="tasks-pri-filter" class="px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none">
+                  <option value="all">All Priorities</option>
+                  <option value="high" ${ui.taskPriorityFilter === 'high' ? 'selected' : ''}>High Priority</option>
+                  <option value="medium" ${ui.taskPriorityFilter === 'medium' ? 'selected' : ''}>Medium Priority</option>
+                  <option value="low" ${ui.taskPriorityFilter === 'low' ? 'selected' : ''}>Low Priority</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Task List -->
+            <div class="space-y-2">
+              ${filtered.length === 0
+                ? `<div class="bg-white dark:bg-[#171921] border border-dashed border-zinc-200 dark:border-zinc-800 rounded-2xl p-10 text-center">
+                    <p class="text-sm font-medium text-zinc-700 dark:text-zinc-300">No tasks match this view</p>
+                    <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-1">Create a new task or adjust your filters.</p>
+                  </div>`
+                : filtered.map((task) => {
+                    const pr = PRIORITIES[task.priority] || PRIORITIES.medium;
+                    const isOverdue = !task.completed && task.dueDate < tISO;
+                    return `
+                      <div class="bg-white dark:bg-[#171921] border ${isOverdue ? 'border-red-200 dark:border-red-900/60' : 'border-zinc-200/80 dark:border-zinc-800'} rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center gap-3 shadow-sm">
+                        <div class="flex items-start gap-3 flex-1 min-w-0">
+                          <input type="checkbox" class="task-checkbox mt-0.5" data-toggle-task="${task.id}" ${task.completed ? 'checked' : ''} />
+                          <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                              <span class="text-sm font-medium ${task.completed ? 'line-through text-zinc-400 dark:text-zinc-500' : 'text-zinc-900 dark:text-zinc-100'}">${escapeHtml(task.title)}</span>
+                              ${isOverdue ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-red-50 text-red-600 dark:bg-red-950/60 dark:text-red-300">Overdue</span>` : ''}
+                            </div>
+                            ${task.description ? `<p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(task.description)}</p>` : ''}
+                            <div class="flex flex-wrap items-center gap-2 mt-2">
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium ${pr.badge}">
+                                <span class="w-1.5 h-1.5 rounded-full ${pr.dot}"></span>${pr.label}
+                              </span>
+                              <span class="px-2 py-0.5 rounded-md text-[11px] bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400">${escapeHtml(task.category)}</span>
+                              <span class="inline-flex items-center gap-1 text-[11px] ${isOverdue ? 'text-red-600 dark:text-red-400 font-medium' : 'text-zinc-500 dark:text-zinc-400'}">
+                                <i data-lucide="calendar" class="w-3 h-3"></i>${formatDate(task.dueDate)}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
+                          <input type="date" value="${task.dueDate}" data-move-task="${task.id}" title="Move to another date"
+                            class="w-32 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900 text-[11px] text-zinc-600 dark:text-zinc-300 focus:outline-none" />
+                          <button type="button" data-edit-task="${task.id}" title="Edit task" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                          <button type="button" data-delete-task="${task.id}" title="Delete task" class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')
+              }
+            </div>
+          </div>
+        `;
+
+        // Listeners
+        container.querySelectorAll('[data-task-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => { ui.taskTab = btn.dataset.taskTab; renderCurrentView(); });
+        });
+        document.getElementById('tasks-new-btn').addEventListener('click', () => openTaskModal(null, getTodayISO()));
+        document.getElementById('tasks-search').addEventListener('input', (e) => {
+          ui.taskSearch = e.target.value;
+          renderCurrentView();
+          const sEl = document.getElementById('tasks-search');
+          if (sEl) { sEl.focus(); sEl.setSelectionRange(sEl.value.length, sEl.value.length); }
+        });
+        document.getElementById('tasks-cat-filter').addEventListener('change', (e) => { ui.taskCategoryFilter = e.target.value; renderCurrentView(); });
+        document.getElementById('tasks-pri-filter').addEventListener('change', (e) => { ui.taskPriorityFilter = e.target.value; renderCurrentView(); });
+
+        container.querySelectorAll('[data-toggle-task]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            const t = state.tasks.find((item) => item.id === cb.dataset.toggleTask);
+            if (!t) return;
+            t.completed = cb.checked;
+            t.completedAt = cb.checked ? new Date().toISOString() : null;
+            saveState(cb.checked ? 'Task completed' : 'Task reopened');
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-move-task]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            const t = state.tasks.find((item) => item.id === inp.dataset.moveTask);
+            if (!t || !e.target.value) return;
+            t.dueDate = e.target.value;
+            saveState(`Moved to ${formatDate(t.dueDate)}`);
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-edit-task]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = state.tasks.find((item) => item.id === btn.dataset.editTask);
+            if (t) openTaskModal(t);
+          });
+        });
+
+        container.querySelectorAll('[data-delete-task]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const t = state.tasks.find((item) => item.id === btn.dataset.deleteTask);
+            if (!t) return;
+            openConfirm('Delete Task?', `Remove "${t.title}" permanently?`, () => {
+              state.tasks = state.tasks.filter((item) => item.id !== t.id);
+              saveState('Task deleted');
+              renderSidebar();
+              renderCurrentView();
+            });
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // VIEW 6: STATISTICS & PERSONAL INSIGHTS
+      // =========================================================================
+      function destroyCharts() {
+        Object.values(ui.charts).forEach((ch) => { if (ch && typeof ch.destroy === 'function') ch.destroy(); });
+        ui.charts = {};
+      }
+
+      function renderStatisticsView(container) {
+        destroyCharts();
+        const stats = computeStats();
+        const insufficientRatings = stats.totalRated < 3;
+
+        container.innerHTML = `
+          <div class="space-y-6 fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="text-xl font-bold text-zinc-900 dark:text-zinc-100">Statistics & Personal Insights</h2>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Visual overview of your daily ratings and task habits.</p>
+              </div>
+              ${stats.totalRated === 0 && stats.totalTasks === 0
+                ? `<button type="button" id="stats-load-demo" class="px-3.5 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-950/70">Load 14-day sample data to preview</button>`
+                : ''
+              }
+            </div>
+
+            <!-- Rating Counts -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4 col-span-2 sm:col-span-1">
+                <div class="text-xs text-zinc-500 dark:text-zinc-400">Days Tracked</div>
+                <div class="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">${stats.totalRated}</div>
+              </div>
+              ${RATING_ORDER.map((k) => {
+                const rt = RATINGS[k];
+                return `
+                  <div class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-4">
+                    <div class="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                      <span class="w-2 h-2 rounded-full ${rt.dotClass}"></span>${rt.label}
+                    </div>
+                    <div class="text-2xl font-bold text-zinc-900 dark:text-zinc-100 mt-1">${stats.counts[k]}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Personal Insights -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+              <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-3.5">Personal Insights</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Most Frequent Rating</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">
+                    ${stats.mostFrequent ? RATINGS[stats.mostFrequent].label : '<span class="text-zinc-400 font-normal">Needs at least 3 rated days</span>'}
+                  </div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">A Day to Remember (This Month)</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">${stats.excellentThisMonth}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">In My Element (This Month)</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">${stats.goodThisMonth}</div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Average Task Completion</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">
+                    ${stats.avgTaskCompletion !== null ? `${stats.avgTaskCompletion}% (${stats.completedTasks}/${stats.totalTasks})` : '<span class="text-zinc-400 font-normal">No tasks logged yet</span>'}
+                  </div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Best-Rated Week</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">
+                    ${stats.bestWeek ? `${formatDate(stats.bestWeek.start)} (${stats.bestWeek.avg.toFixed(1)}/4)` : '<span class="text-zinc-400 font-normal">Needs 3+ rated days in a week</span>'}
+                  </div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-zinc-50/80 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800/80">
+                  <div class="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Current Tracking Streak</div>
+                  <div class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mt-1">${stats.streak} day${stats.streak === 1 ? '' : 's'}</div>
+                </div>
+              </div>
+              ${insufficientRatings ? `<p class="text-xs text-zinc-400 mt-3">Note: Insights stay conservative until at least 3 days are rated so you never see misleading trends.</p>` : ''}
+            </section>
+
+            <!-- Charts Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Monthly Daily Rating Distribution</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">Breakdown of your rated days</p>
+                <div class="relative h-64">
+                  <canvas id="chart-rating-dist"></canvas>
+                </div>
+              </section>
+
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Weekly Rating Overview</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">Average daily score (1 = Survival Mode, 4 = A Day to Remember) across recent weeks</p>
+                <div class="relative h-64">
+                  <canvas id="chart-weekly-rating"></canvas>
+                </div>
+              </section>
+
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Daily Task Completion % (Last 14 Days)</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">Percentage of scheduled tasks completed each day</p>
+                <div class="relative h-64">
+                  <canvas id="chart-daily-tasks"></canvas>
+                </div>
+              </section>
+
+              <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm">
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-1">Monthly Task Completion Statistics</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400 mb-4">Completed vs. pending tasks across recent months</p>
+                <div class="relative h-64">
+                  <canvas id="chart-monthly-tasks"></canvas>
+                </div>
+              </section>
+            </div>
+          </div>
+        `;
+
+        const demoBtn = document.getElementById('stats-load-demo');
+        if (demoBtn) {
+          demoBtn.addEventListener('click', () => {
+            loadDemoData();
+            renderSidebar();
+            renderCurrentView();
+          });
+        }
+
+        renderStatisticsCharts();
+        lucide.createIcons();
+      }
+
+      function renderStatisticsCharts() {
+        destroyCharts();
+        if (typeof Chart === 'undefined') return;
+        const dark = isDarkActive();
+        const textColor = dark ? '#A1A1AA' : '#52525B';
+        const gridColor = dark ? 'rgba(63, 63, 70, 0.45)' : 'rgba(228, 228, 231, 0.8)';
+
+        const stats = computeStats();
+
+        // 1. Rating Distribution Doughnut
+        const c1 = document.getElementById('chart-rating-dist');
+        if (c1) {
+          const hasData = stats.totalRated > 0;
+          ui.charts.dist = new Chart(c1, {
+            type: 'doughnut',
+            data: {
+              labels: hasData ? RATING_ORDER.map((k) => RATINGS[k].label) : ['No ratings yet'],
+              datasets: [{
+                data: hasData ? RATING_ORDER.map((k) => stats.counts[k]) : [1],
+                backgroundColor: hasData ? RATING_ORDER.map((k) => RATINGS[k].hex) : [dark ? '#27272A' : '#E4E4E7'],
+                borderWidth: 0,
+                hoverOffset: 4
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              cutout: '66%',
+              plugins: {
+                legend: { position: 'bottom', labels: { color: textColor, boxWidth: 10, padding: 14, font: { size: 11 } } }
+              }
+            }
+          });
+        }
+
+        // 2. Weekly Rating Overview (last 6 weeks)
+        const c2 = document.getElementById('chart-weekly-rating');
+        if (c2) {
+          const tISO = getTodayISO();
+          const weekLabels = [];
+          const weekAvgs = [];
+          for (let w = 5; w >= 0; w--) {
+            const endISO = addDaysISO(tISO, -w * 7);
+            const startISO = addDaysISO(endISO, -6);
+            weekLabels.push(formatDate(startISO, 'DD MMM YYYY').slice(0, 6));
+            let sum = 0, cnt = 0;
+            for (let d = 0; d < 7; d++) {
+              const iso = addDaysISO(startISO, d);
+              const rec = state.records[iso];
+              if (rec && rec.rating && RATINGS[rec.rating]) {
+                sum += RATINGS[rec.rating].score;
+                cnt += 1;
+              }
+            }
+            weekAvgs.push(cnt > 0 ? Number((sum / cnt).toFixed(2)) : 0);
+          }
+
+          ui.charts.weekly = new Chart(c2, {
+            type: 'bar',
+            data: {
+              labels: weekLabels,
+              datasets: [{
+                label: 'Avg Score',
+                data: weekAvgs,
+                backgroundColor: '#6366F1',
+                borderRadius: 6,
+                maxBarThickness: 32
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: { min: 0, max: 4, ticks: { stepSize: 1, color: textColor }, grid: { color: gridColor } },
+                x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } }
+              },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+
+        // 3. Daily Task Completion % (last 14 days)
+        const c3 = document.getElementById('chart-daily-tasks');
+        if (c3) {
+          const tISO = getTodayISO();
+          const labels = [];
+          const pcts = [];
+          for (let i = 13; i >= 0; i--) {
+            const iso = addDaysISO(tISO, -i);
+            labels.push(iso.slice(5));
+            const dayTasks = state.tasks.filter((t) => t.dueDate === iso);
+            const done = dayTasks.filter((t) => t.completed).length;
+            pcts.push(dayTasks.length > 0 ? Math.round((done / dayTasks.length) * 100) : 0);
+          }
+
+          ui.charts.dailyTasks = new Chart(c3, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Completion %',
+                data: pcts,
+                borderColor: '#10B981',
+                backgroundColor: 'rgba(16, 185, 129, 0.14)',
+                fill: true,
+                tension: 0.3,
+                pointRadius: 3
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: { min: 0, max: 100, ticks: { color: textColor, callback: (v) => v + '%' }, grid: { color: gridColor } },
+                x: { ticks: { color: textColor, font: { size: 10 } }, grid: { display: false } }
+              },
+              plugins: { legend: { display: false } }
+            }
+          });
+        }
+
+        // 4. Monthly Task Completion Statistics (last 6 months)
+        const c4 = document.getElementById('chart-monthly-tasks');
+        if (c4) {
+          const now = new Date();
+          const mLabels = [];
+          const mDone = [];
+          const mPending = [];
+          const monthsShort = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          for (let i = 5; i >= 0; i--) {
+            const dt = new Date(now.getFullYear(), now.getMonth() - i, 1);
+            const prefix = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+            mLabels.push(`${monthsShort[dt.getMonth()]} ${String(dt.getFullYear()).slice(2)}`);
+            const mTasks = state.tasks.filter((t) => t.dueDate.startsWith(prefix));
+            mDone.push(mTasks.filter((t) => t.completed).length);
+            mPending.push(mTasks.filter((t) => !t.completed).length);
+          }
+
+          ui.charts.monthlyTasks = new Chart(c4, {
+            type: 'bar',
+            data: {
+              labels: mLabels,
+              datasets: [
+                { label: 'Completed', data: mDone, backgroundColor: '#6366F1', borderRadius: 4 },
+                { label: 'Pending', data: mPending, backgroundColor: dark ? '#3F3F46' : '#D4D4D8', borderRadius: 4 }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                y: { beginAtZero: true, ticks: { precision: 0, color: textColor }, grid: { color: gridColor } },
+                x: { ticks: { color: textColor, font: { size: 11 } }, grid: { display: false } }
+              },
+              plugins: { legend: { position: 'bottom', labels: { color: textColor, boxWidth: 10, font: { size: 11 } } } }
+            }
+          });
+        }
+      }
+
+      // =========================================================================
+      // VIEW 7: SETTINGS & SUPABASE PERSISTENCE
+      // =========================================================================
+      function renderSettingsView(container) {
+        container.innerHTML = `
+          <div class="space-y-6 fade-in max-w-3xl">
+            <div>
+              <h2 class="text-xl font-bold text-zinc-900 dark:text-zinc-100">Settings</h2>
+              <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Personalize appearance, calendar preferences, categories, and data storage.</p>
+            </div>
+
+            <!-- Profile & Appearance -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Profile & Preferences</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Display Name (for greeting)</label>
+                  <input id="set-name" type="text" value="${escapeHtml(state.settings.displayName)}" placeholder="Optional (e.g., Alex)"
+                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Theme</label>
+                  <select id="set-theme" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none">
+                    <option value="light" ${state.settings.theme === 'light' ? 'selected' : ''}>Light Mode</option>
+                    <option value="dark" ${state.settings.theme === 'dark' ? 'selected' : ''}>Dark Mode</option>
+                    <option value="system" ${state.settings.theme === 'system' ? 'selected' : ''}>System Default</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">Preferred Date Format</label>
+                  <select id="set-date-format" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none">
+                    <option value="DD MMM YYYY" ${state.settings.dateFormat === 'DD MMM YYYY' ? 'selected' : ''}>26 Dec 2026 (DD MMM YYYY)</option>
+                    <option value="MMM DD, YYYY" ${state.settings.dateFormat === 'MMM DD, YYYY' ? 'selected' : ''}>Dec 26, 2026 (MMM DD, YYYY)</option>
+                    <option value="YYYY-MM-DD" ${state.settings.dateFormat === 'YYYY-MM-DD' ? 'selected' : ''}>2026-12-26 (YYYY-MM-DD)</option>
+                    <option value="DD/MM/YYYY" ${state.settings.dateFormat === 'DD/MM/YYYY' ? 'selected' : ''}>26/12/2026 (DD/MM/YYYY)</option>
+                    <option value="MM/DD/YYYY" ${state.settings.dateFormat === 'MM/DD/YYYY' ? 'selected' : ''}>12/26/2026 (MM/DD/YYYY)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">First Day of the Week</label>
+                  <select id="set-first-day" class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none">
+                    <option value="monday" ${state.settings.firstDayOfWeek === 'monday' ? 'selected' : ''}>Monday</option>
+                    <option value="sunday" ${state.settings.firstDayOfWeek === 'sunday' ? 'selected' : ''}>Sunday</option>
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <!-- Custom Task Categories -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-3.5">
+              <div>
+                <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Task Categories</h3>
+                <p class="text-xs text-zinc-500 dark:text-zinc-400">Add custom categories to organize your everyday tasks.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                ${state.categories.map((cat) => {
+                  const isDefault = DEFAULT_CATEGORIES.includes(cat);
+                  if (!isDefault && ui.editingCategory === cat) {
+                    return `
+                      <form data-rename-cat-form="${escapeHtml(cat)}" class="inline-flex items-center gap-1">
+                        <input type="text" name="catName" value="${escapeHtml(cat)}" required class="w-28 px-2 py-0.5 rounded-lg border border-indigo-400 bg-white dark:bg-zinc-900 text-xs focus:outline-none" />
+                        <button type="submit" class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[11px] font-medium">Save</button>
+                        <button type="button" data-cancel-rename-cat class="px-1.5 py-0.5 text-xs text-zinc-400 hover:text-zinc-600">&times;</button>
+                      </form>
+                    `;
+                  }
+                  return `
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+                      ${escapeHtml(cat)}
+                      ${!isDefault ? `<button type="button" data-edit-cat="${escapeHtml(cat)}" title="Rename category" class="text-zinc-400 hover:text-indigo-500"><i data-lucide="pencil" class="w-3 h-3"></i></button><button type="button" data-remove-cat="${escapeHtml(cat)}" title="Delete category" class="text-zinc-400 hover:text-red-500">&times;</button>` : ''}
+                    </span>
+                  `;
+                }).join('')}
+              </div>
+              <form id="set-cat-form" class="flex gap-2">
+                <input id="set-cat-input" type="text" placeholder="New category name (e.g., Reading, Finance)" class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+                <button type="submit" class="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90">Add</button>
+              </form>
+            </section>
+
+            <!-- Supabase Database & Cloud Sync -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Supabase Database & Cloud Sync</h3>
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Your entries persist locally in this browser automatically. Connect your Supabase project for private cloud backup & multi-device sync.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-medium ${ui.supabaseSession ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">
+                  ${ui.supabaseSession ? 'Authenticated' : 'Local-first mode'}
+                </span>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Project URL</label>
+                  <input id="sb-url" type="url" value="${escapeHtml(state.supabase.url)}" placeholder="https://your-project.supabase.co"
+                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Supabase Anon Public Key</label>
+                  <input id="sb-key" type="password" value="${escapeHtml(state.supabase.anonKey)}" placeholder="eyJhbGciOi..."
+                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Account Email</label>
+                  <input id="sb-email" type="email" value="${escapeHtml(state.supabase.email)}" placeholder="you@example.com"
+                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-medium text-zinc-600 dark:text-zinc-400 mb-1">Password</label>
+                  <input id="sb-password" type="password" placeholder="••••••••"
+                    class="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="sb-signin-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium">Sign In &amp; Sync</button>
+                <button type="button" id="sb-copy-sql" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Copy SQL Schema</button>
+                <button type="button" id="sb-download-sql" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Download supabase_schema.sql</button>
+              </div>
+              <p id="sb-status-msg" class="text-xs text-zinc-500 dark:text-zinc-400 hidden"></p>
+            </section>
+
+            <!-- Data Management & Danger Zone -->
+            <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+              <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Export, Import &amp; Reset</h3>
+              <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" id="set-export-json" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Export JSON Backup</button>
+                <button type="button" id="set-export-csv" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Export Ratings CSV</button>
+                <label class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer">
+                  Import JSON Backup
+                  <input id="set-import-json" type="file" accept=".json,application/json" class="hidden" />
+                </label>
+                <button type="button" id="set-load-demo" class="px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-900/60 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/30">Load 14-Day Sample Data</button>
+                <button type="button" id="set-reset-prefs" class="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">Reset Preferences</button>
+              </div>
+              <div class="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="text-xs font-semibold text-red-600 dark:text-red-400">Delete All Personal Data</div>
+                  <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Permanently erase all daily ratings, journals, moments, and tasks stored in this browser.</div>
+                </div>
+                <button type="button" id="set-delete-all" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-medium">Delete All Data</button>
+              </div>
+            </section>
+          </div>
+        `;
+
+        // Listeners
+        document.getElementById('set-name').addEventListener('change', (e) => {
+          state.settings.displayName = e.target.value.trim();
+          saveState('Display name updated');
+        });
+        document.getElementById('set-theme').addEventListener('change', (e) => {
+          state.settings.theme = e.target.value;
+          applyTheme();
+          saveState('Theme updated');
+        });
+        document.getElementById('set-date-format').addEventListener('change', (e) => {
+          state.settings.dateFormat = e.target.value;
+          document.getElementById('topbar-date').textContent = `${formatWeekday(getTodayISO())}, ${formatDate(getTodayISO())}`;
+          saveState('Date format updated');
+        });
+        document.getElementById('set-first-day').addEventListener('change', (e) => {
+          state.settings.firstDayOfWeek = e.target.value;
+          saveState('Calendar week start updated');
+        });
+
+        document.getElementById('set-cat-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('set-cat-input');
+          const name = inp.value.trim();
+          if (!name) return;
+          if (!state.categories.includes(name)) {
+            state.categories.push(name);
+            saveState(`Category "${name}" added`);
+            renderCurrentView();
+          } else {
+            showToast('Category already exists');
+          }
+        });
+
+        container.querySelectorAll('[data-edit-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.editingCategory = btn.dataset.editCat;
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-cancel-rename-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.editingCategory = null;
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-rename-cat-form]').forEach((form) => {
+          form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const oldCat = form.dataset.renameCatForm;
+            const newCat = form.elements.catName.value.trim();
+            if (!newCat || newCat === oldCat) { ui.editingCategory = null; renderCurrentView(); return; }
+            if (state.categories.includes(newCat)) { showToast('Category name already exists'); return; }
+            state.categories = state.categories.map((c) => (c === oldCat ? newCat : c));
+            state.tasks.forEach((t) => { if (t.category === oldCat) t.category = newCat; });
+            ui.editingCategory = null;
+            saveState(`Renamed to "${newCat}"`);
+            renderCurrentView();
+          });
+        });
+
+        container.querySelectorAll('[data-remove-cat]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const cat = btn.dataset.removeCat;
+            state.categories = state.categories.filter((c) => c !== cat);
+            saveState(`Removed "${cat}"`);
+            renderCurrentView();
+          });
+        });
+
+        const resetPrefsBtn = document.getElementById('set-reset-prefs');
+        if (resetPrefsBtn) {
+          resetPrefsBtn.addEventListener('click', () => {
+            state.settings = createDefaultState().settings;
+            applyTheme();
+            document.getElementById('topbar-date').textContent = `${formatWeekday(getTodayISO())}, ${formatDate(getTodayISO())}`;
+            saveState('Preferences reset to defaults');
+            renderSidebar();
+            renderCurrentView();
+          });
+        }
+
+        // Supabase Schema Copy / Download
+        document.getElementById('sb-copy-sql').addEventListener('click', () => {
+          copyToClipboard(SUPABASE_SCHEMA_SQL, 'Supabase SQL schema copied');
+        });
+        document.getElementById('sb-download-sql').addEventListener('click', () => {
+          downloadFile('supabase_schema.sql', SUPABASE_SCHEMA_SQL, 'text/sql');
+          showToast('Downloaded supabase_schema.sql');
+        });
+
+        // Supabase Sign In & Sync
+        document.getElementById('sb-signin-btn').addEventListener('click', async () => {
+          const url = document.getElementById('sb-url').value.trim().replace(/\/$/, '');
+          const anonKey = document.getElementById('sb-key').value.trim();
+          const email = document.getElementById('sb-email').value.trim();
+          const password = document.getElementById('sb-password').value;
+          const msgEl = document.getElementById('sb-status-msg');
+          msgEl.classList.remove('hidden');
+
+          if (!url.startsWith('https://') || !anonKey || !email || !password) {
+            msgEl.textContent = 'Enter a valid https:// Supabase Project URL, Anon Key, email, and password.';
+            msgEl.className = 'text-xs text-amber-600 dark:text-amber-400';
+            return;
+          }
+          state.supabase.url = url;
+          state.supabase.anonKey = anonKey;
+          state.supabase.email = email;
+          saveState();
+
+          msgEl.textContent = 'Connecting to Supabase...';
+          msgEl.className = 'text-xs text-zinc-500 dark:text-zinc-400';
+
+          try {
+            const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', apikey: anonKey },
+              body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            if (!res.ok || !data.access_token) {
+              throw new Error(data.error_description || data.msg || 'Authentication failed');
+            }
+            ui.supabaseSession = { token: data.access_token, userId: data.user.id };
+            state.supabase.connected = true;
+            state.supabase.lastSyncedAt = new Date().toISOString();
+            saveState('Signed in to Supabase');
+            msgEl.textContent = `Connected as ${email}. Ready to sync with your Supabase tables.`;
+            msgEl.className = 'text-xs text-emerald-600 dark:text-emerald-400';
+          } catch (err) {
+            msgEl.textContent = `Could not connect: ${err.message}. Local storage remains active.`;
+            msgEl.className = 'text-xs text-red-600 dark:text-red-400';
+          }
+        });
+
+        // Export / Import / Demo / Delete
+        document.getElementById('set-export-json').addEventListener('click', () => {
+          const payload = JSON.stringify({ exportedAt: new Date().toISOString(), app: 'Daymark', data: state }, null, 2);
+          downloadFile(`daymark-backup-${getTodayISO()}.json`, payload, 'application/json');
+          showToast('Exported JSON backup');
+        });
+
+        document.getElementById('set-export-csv').addEventListener('click', () => {
+          const rows = [['Date', 'Rating', 'Explanation', 'Best Part', 'Tomorrow Focus']];
+          Object.values(state.records)
+            .sort((a, b) => a.date.localeCompare(b.date))
+            .forEach((r) => {
+              rows.push([
+                r.date,
+                r.rating ? RATINGS[r.rating].label : '',
+                r.ratingExplanation || '',
+                (r.reflection && r.reflection.bestPart) || '',
+                (r.reflection && r.reflection.tomorrowFocus) || ''
+              ]);
+            });
+          const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
+          downloadFile(`daymark-ratings-${getTodayISO()}.csv`, csv, 'text/csv');
+          showToast('Exported CSV');
+        });
+
+        document.getElementById('set-import-json').addEventListener('change', (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              const imported = parsed.data || parsed;
+              if (!imported || typeof imported !== 'object') throw new Error('Invalid backup format');
+              state = {
+                ...createDefaultState(),
+                ...imported,
+                settings: { ...createDefaultState().settings, ...(imported.settings || {}) }
+              };
+              applyTheme();
+              saveState('Backup imported successfully');
+              renderSidebar();
+              renderCurrentView();
+            } catch (err) {
+              showToast('Invalid JSON backup file');
+            }
+          };
+          reader.readAsText(file);
+        });
+
+        document.getElementById('set-load-demo').addEventListener('click', () => {
+          openConfirm('Load 14-Day Sample Data?', 'This adds 14 days of realistic sample ratings, journal entries, and tasks alongside your existing data so you can explore calendars and charts.', () => {
+            loadDemoData();
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        document.getElementById('set-delete-all').addEventListener('click', () => {
+          openConfirm('Delete All Personal Data?', 'This will permanently erase all daily ratings, journal entries, moments, and tasks. Export a backup first if you want to keep a copy.', () => {
+            const currentTheme = state.settings.theme;
+            state = createDefaultState();
+            state.settings.theme = currentTheme;
+            saveState('All personal data deleted');
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
+
+        lucide.createIcons();
+      }
+
+      // =========================================================================
+      // MODALS: DAY DETAIL & TASK EDITOR
+      // =========================================================================
+      function openDayModal(dateISO) {
+        ui.modalDate = dateISO;
+        const rec = state.records[dateISO];
+        const ratingObj = rec && rec.rating ? RATINGS[rec.rating] : null;
+        const dayTasks = state.tasks.filter((t) => t.dueDate === dateISO);
+
+        document.getElementById('day-modal-title').textContent = `${formatWeekday(dateISO)}, ${formatDate(dateISO)}`;
+        document.getElementById('day-modal-subtitle').textContent = ratingObj ? `Rated: ${ratingObj.label}` : 'Not rated yet';
+
+        const delBtn = document.getElementById('day-modal-delete-btn');
+        delBtn.classList.toggle('hidden', !(rec && hasRecordContent(rec)));
+
+        const body = document.getElementById('day-modal-body');
+        body.innerHTML = `
+          <!-- Rating -->
+          <div class="p-4 rounded-xl border ${ratingObj ? ratingObj.badgeClass : 'border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50'}">
+            <div class="flex items-center gap-2 font-semibold text-sm">
+              <span class="w-2.5 h-2.5 rounded-full ${ratingObj ? ratingObj.dotClass : 'bg-zinc-400'}"></span>
+              ${ratingObj ? ratingObj.label : 'No daily rating recorded'}
+            </div>
+            ${rec && rec.ratingExplanation ? `<p class="text-xs mt-1.5 opacity-90">${escapeHtml(rec.ratingExplanation)}</p>` : ''}
+          </div>
+
+          <!-- Journal Summary & Notes -->
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Journal</h4>
+            ${rec && (rec.personalNotes || (rec.summary && (rec.summary.happened || rec.summary.accomplished || rec.summary.learned)))
+              ? `<div class="space-y-2.5 text-zinc-700 dark:text-zinc-300">
+                  ${rec.summary && rec.summary.happened ? `<p><strong class="text-zinc-900 dark:text-zinc-100">Happened:</strong> ${escapeHtml(rec.summary.happened)}</p>` : ''}
+                  ${rec.summary && rec.summary.accomplished ? `<p><strong class="text-zinc-900 dark:text-zinc-100">Accomplished:</strong> ${escapeHtml(rec.summary.accomplished)}</p>` : ''}
+                  ${rec.summary && rec.summary.learned ? `<p><strong class="text-zinc-900 dark:text-zinc-100">Learned:</strong> ${escapeHtml(rec.summary.learned)}</p>` : ''}
+                  ${rec.personalNotes ? `<div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800 whitespace-pre-wrap text-xs leading-relaxed">${escapeHtml(rec.personalNotes)}</div>` : ''}
+                </div>`
+              : `<p class="text-xs text-zinc-400">No journal entry for this day.</p>`
+            }
+          </div>
+
+          <!-- Important Moments -->
+          ${rec && rec.moments && rec.moments.length > 0 ? `
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Important Moments</h4>
+              <div class="space-y-1.5">
+                ${rec.moments.map((m) => `
+                  <div class="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 border border-zinc-100 dark:border-zinc-800">
+                    <div class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">${escapeHtml(m.title)}</div>
+                    ${m.description ? `<div class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">${escapeHtml(m.description)}</div>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Tasks -->
+          <div>
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">Tasks (${dayTasks.filter((t) => t.completed).length}/${dayTasks.length})</h4>
+            ${dayTasks.length === 0
+              ? `<p class="text-xs text-zinc-400">No tasks due on this date.</p>`
+              : `<div class="space-y-1.5">
+                  ${dayTasks.map((t) => `
+                    <div class="flex items-center gap-2 text-xs">
+                      <span class="w-2 h-2 rounded-full ${t.completed ? 'bg-emerald-500' : 'bg-zinc-300 dark:bg-zinc-600'}"></span>
+                      <span class="${t.completed ? 'line-through text-zinc-400' : 'text-zinc-800 dark:text-zinc-200'}">${escapeHtml(t.title)}</span>
+                      <span class="text-[10px] text-zinc-400 ml-auto">${escapeHtml(t.category)}</span>
+                    </div>
+                  `).join('')}
+                </div>`
+            }
+          </div>
+        `;
+
+        const modal = document.getElementById('day-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        lucide.createIcons();
+      }
+
+      function closeDayModal() {
+        const modal = document.getElementById('day-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function openTaskModal(task, defaultDate) {
+        const catSelect = document.getElementById('task-category-input');
+        catSelect.innerHTML = state.categories.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+        if (task) {
+          document.getElementById('task-modal-heading').textContent = 'Edit Task';
+          document.getElementById('task-id-input').value = task.id;
+          document.getElementById('task-title-input').value = task.title;
+          document.getElementById('task-desc-input').value = task.description || '';
+          document.getElementById('task-due-input').value = task.dueDate;
+          document.getElementById('task-priority-input').value = task.priority;
+          catSelect.value = state.categories.includes(task.category) ? task.category : state.categories[0];
+        } else {
+          document.getElementById('task-modal-heading').textContent = 'New Task';
+          document.getElementById('task-id-input').value = '';
+          document.getElementById('task-title-input').value = '';
+          document.getElementById('task-desc-input').value = '';
+          document.getElementById('task-due-input').value = defaultDate || getTodayISO();
+          document.getElementById('task-priority-input').value = 'medium';
+          catSelect.value = state.categories[0] || 'Personal';
+        }
+
+        const modal = document.getElementById('task-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.getElementById('task-title-input').focus();
+      }
+
+      function closeTaskModal() {
+        const modal = document.getElementById('task-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      // =========================================================================
+      // HELPERS: CLIPBOARD, DOWNLOAD, OPTIONAL SAMPLE DATA
+      // =========================================================================
+      function copyToClipboard(text, successMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); showToast(successMsg); } catch (err) { showToast('Copy failed'); }
+        document.body.removeChild(ta);
+      }
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      function loadDemoData() {
+        const tISO = getTodayISO();
+        const sampleRatings = ['good', 'excellent', 'average', 'good', 'bad', 'average', 'good', 'good', 'excellent', 'good', 'average', 'excellent', 'good', 'good'];
+        const sampleReasons = [
+          'Wrapped up key deliverables ahead of schedule.',
+          'Deep focus morning, great workout, and dinner with friends.',
+          'Steady routine day without major surprises.',
+          'Cleared backlog and read 40 pages before bed.',
+          'Low energy and too many context switches.',
+          'Caught up on errands and admin work.',
+          'Solid progress on study notes and coding practice.',
+          'Good rhythm all day and slept on time.',
+          'Breakthrough on a tough problem + refreshing evening run.',
+          'Productive morning session and peaceful afternoon.',
+          'Ordinary weekday, got the essentials done.',
+          'Memorable weekend outing and great conversations.',
+          'Consistent habits and finished weekly review.',
+          'Focused work block and felt energized.'
+        ];
+        sampleRatings.forEach((rt, idx) => {
+          const iso = addDaysISO(tISO, -(13 - idx));
+          if (!state.records[iso]) {
+            state.records[iso] = {
+              id: uid('rec'),
+              date: iso,
+              rating: rt,
+              ratingExplanation: sampleReasons[idx],
+              summary: {
+                happened: sampleReasons[idx],
+                accomplished: idx % 2 === 0 ? 'Finished planned focus blocks and stayed hydrated.' : 'Completed core study and personal tasks.',
+                wentWrong: rt === 'bad' ? 'Got distracted midday and fell behind.' : '',
+                learned: 'Small consistent check-ins make weekly reflection much clearer.'
+              },
+              personalNotes: sampleReasons[idx] + ' Keeping things simple and intentional.',
+              moments: idx % 3 === 0 ? [{ id: uid('mom'), title: 'Evening reset walk', description: 'Cleared my head after wrapping up work.', createdAt: new Date().toISOString() }] : [],
+              reflection: {
+                bestPart: 'Uninterrupted focus session in the morning.',
+                doBetter: 'Start winding down 30 minutes earlier.',
+                tomorrowFocus: 'Tackle the highest-priority task first.'
+              },
+              updatedAt: new Date().toISOString()
+            };
+          }
+        });
+
+        const demoTasks = [
+          { title: 'Review weekly goals & priorities', category: 'Personal', priority: 'high', offset: 0, completed: true },
+          { title: 'Complete chapter summary notes', category: 'College / Studies', priority: 'high', offset: 0, completed: false },
+          { title: '30-minute evening walk or workout', category: 'Health & Fitness', priority: 'medium', offset: 0, completed: false },
+          { title: 'Organize project folder & drafts', category: 'Work', priority: 'medium', offset: 1, completed: false },
+          { title: 'Read 20 pages before sleep', category: 'Personal', priority: 'low', offset: 2, completed: false },
+          { title: 'Submit lab assignment', category: 'College / Studies', priority: 'high', offset: -2, completed: true },
+          { title: 'Grocery restock for the week', category: 'Personal', priority: 'low', offset: -3, completed: true },
+          { title: 'Morning stretch routine', category: 'Health & Fitness', priority: 'low', offset: -1, completed: true }
+        ];
+        demoTasks.forEach((dt) => {
+          state.tasks.push({
+            id: uid('task'),
+            title: dt.title,
+            description: '',
+            category: dt.category,
+            priority: dt.priority,
+            dueDate: addDaysISO(tISO, dt.offset),
+            completed: dt.completed,
+            createdAt: new Date().toISOString(),
+            completedAt: dt.completed ? new Date().toISOString() : null
+          });
+        });
+        saveState('14-day sample data loaded');
+      }
+
+      // =========================================================================
+      // VIEW ROUTER & GLOBAL EVENT WIRING
+      // =========================================================================
+      function renderCurrentView() {
+        const container = document.getElementById('main-content');
+        if (!container) return;
+        if (ui.view !== 'statistics') destroyCharts();
+        switch (ui.view) {
+          case 'dashboard': renderDashboard(container); break;
+          case 'tracker': renderDailyTracker(container); break;
+          case 'calendar': renderCalendarView(container); break;
+          case 'journal': renderJournalView(container); break;
+          case 'tasks': renderTasksView(container); break;
+          case 'statistics': renderStatisticsView(container); break;
+          case 'settings': renderSettingsView(container); break;
+          default: renderDashboard(container);
+        }
+      }
+
+      function injectWebManifest() {
+        try {
+          const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%234F46E5'/%3E%3Crect x='112' y='136' width='288' height='264' rx='36' fill='none' stroke='white' stroke-width='28'/%3E%3Cline x1='112' y1='216' x2='400' y2='216' stroke='white' stroke-width='26'/%3E%3Cline x1='184' y1='96' x2='184' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Cline x1='328' y1='96' x2='328' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='308' r='36' fill='white'/%3E%3C/svg%3E";
+          const manifest = {
+            name: 'Daymark — Personal Life Tracker',
+            short_name: 'Daymark',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#F8F9FA',
+            theme_color: '#4F46E5',
+            icons: [{ src: iconSvg, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
+          };
+          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+          const link = document.createElement('link');
+          link.rel = 'manifest';
+          link.href = URL.createObjectURL(blob);
+          document.head.appendChild(link);
+        } catch (err) {
+          // Ignore if manifest injection is unsupported
+        }
+      }
+
+      function init() {
+        injectWebManifest();
+        applyTheme();
+        updateSyncIndicator();
+
+        // Topbar & Sidebar global controls
+        document.getElementById('brand-home-btn').addEventListener('click', () => navigateTo('dashboard'));
+        document.getElementById('sidebar-collapse-btn').addEventListener('click', () => {
+          state.settings.sidebarCollapsed = !state.settings.sidebarCollapsed;
+          saveState(null, { skipHistory: true });
+          renderSidebar();
+        });
+        document.getElementById('topbar-undo-btn').addEventListener('click', performUndo);
+        document.getElementById('topbar-redo-btn').addEventListener('click', performRedo);
+        document.getElementById('toast-undo-btn').addEventListener('click', performUndo);
+        document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+        document.getElementById('mobile-close-btn').addEventListener('click', closeMobileSidebar);
+        document.getElementById('mobile-backdrop').addEventListener('click', closeMobileSidebar);
+
+        document.getElementById('topbar-quick-task-btn').addEventListener('click', () => openTaskModal(null, getTodayISO()));
+        document.getElementById('topbar-settings-btn').addEventListener('click', () => navigateTo('settings'));
+        document.getElementById('topbar-theme-btn').addEventListener('click', () => {
+          state.settings.theme = isDarkActive() ? 'light' : 'dark';
+          applyTheme();
+          saveState(`Switched to ${state.settings.theme} mode`);
+          if (ui.view === 'settings') renderCurrentView();
+        });
+
+        // Day modal controls
+        document.getElementById('day-modal-close').addEventListener('click', closeDayModal);
+        document.getElementById('day-modal').addEventListener('click', (e) => { if (e.target.id === 'day-modal') closeDayModal(); });
+        document.getElementById('day-modal-open-tracker').addEventListener('click', () => {
+          const d = ui.modalDate;
+          closeDayModal();
+          if (d) navigateTo('tracker', { date: d });
+        });
+        document.getElementById('day-modal-open-journal').addEventListener('click', () => {
+          const d = ui.modalDate;
+          closeDayModal();
+          if (d) navigateTo('journal', { date: d });
+        });
+        document.getElementById('day-modal-delete-btn').addEventListener('click', () => {
+          const d = ui.modalDate;
+          if (!d) return;
+          closeDayModal();
+          openConfirm('Clear Day Record?', `Delete the rating, journal, and moments for ${formatDate(d)}?`, () => {
+            delete state.records[d];
+            saveState('Day record cleared');
+            renderCurrentView();
+          });
+        });
+
+        // Task modal controls
+        document.getElementById('task-modal-close').addEventListener('click', closeTaskModal);
+        document.getElementById('task-cancel-btn').addEventListener('click', closeTaskModal);
+        document.getElementById('task-modal').addEventListener('click', (e) => { if (e.target.id === 'task-modal') closeTaskModal(); });
+        document.getElementById('task-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const id = document.getElementById('task-id-input').value;
+          const title = document.getElementById('task-title-input').value.trim();
+          if (!title) return;
+          const payload = {
+            title,
+            description: document.getElementById('task-desc-input').value.trim(),
+            dueDate: document.getElementById('task-due-input').value || getTodayISO(),
+            priority: document.getElementById('task-priority-input').value,
+            category: document.getElementById('task-category-input').value
+          };
+          if (id) {
+            const existing = state.tasks.find((t) => t.id === id);
+            if (existing) Object.assign(existing, payload);
+            saveState('Task updated');
+          } else {
+            state.tasks.unshift({
+              id: uid('task'),
+              ...payload,
+              completed: false,
+              createdAt: new Date().toISOString(),
+              completedAt: null
+            });
+            saveState('Task created');
+          }
+          closeTaskModal();
+          renderSidebar();
+          renderCurrentView();
+        });
+
+        // Confirm modal controls
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+          const cb = ui.confirmCallback;
+          closeConfirm();
+          if (cb) cb();
+        });
+
+        // Keyboard shortcuts: Escape & Undo/Redo
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeDayModal();
+            closeTaskModal();
+            closeConfirm();
+            closeMobileSidebar();
+          }
+          const tag = document.activeElement && document.activeElement.tagName;
+          const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+          if (!isTyping && (e.ctrlKey || e.metaKey)) {
+            if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+              e.preventDefault();
+              performUndo();
+            } else if ((e.key.toLowerCase() === 'z' && e.shiftKey) || e.key.toLowerCase() === 'y') {
+              e.preventDefault();
+              performRedo();
+            }
+          }
+        });
+
+        navigateTo('dashboard');
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
