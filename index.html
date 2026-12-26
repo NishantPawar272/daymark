@@ -588,6 +588,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
           }
         } catch (err) {
           updateSyncIndicator();
+          showToast(`Sync failed: ${err.message || 'check Settings'}`);
+          const msgEl = document.getElementById('sb-status-msg');
+          if (msgEl) {
+            msgEl.classList.remove('hidden');
+            msgEl.textContent = `Auto-sync failed: ${err.message}`;
+            msgEl.className = 'text-xs text-red-600 dark:text-red-400';
+          }
         } finally {
           isSyncingNow = false;
         }
@@ -632,6 +639,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
           updateSyncIndicator();
         } catch (err) {
           updateSyncIndicator();
+          showToast(`Cloud pull failed: ${err.message || 'check Settings'}`);
+          const msgEl = document.getElementById('sb-status-msg');
+          if (msgEl) {
+            msgEl.classList.remove('hidden');
+            msgEl.textContent = `Could not pull latest from cloud: ${err.message}`;
+            msgEl.className = 'text-xs text-red-600 dark:text-red-400';
+          }
         } finally {
           isSyncingNow = false;
         }
@@ -912,8 +926,22 @@ grant select, insert, update, delete on public.tasks to authenticated;
         const userId = ui.supabaseSession.userId;
         const localRecords = Object.values(state.records).filter((r) => hasRecordContent(r));
 
-        // 1. Upsert daily_records (unique per user_id + record_date)
+        // 1. Upsert daily_records (unique per user_id + record_date) and remove any cleared local dates
         const dateToDbId = {};
+        const localDateSet = new Set(localRecords.map((r) => r.date));
+        const existingRecsRes = await fetch(`${base}/rest/v1/daily_records?user_id=eq.${encodeURIComponent(userId)}&select=id,record_date`, {
+          headers: supabaseHeaders()
+        });
+        if (existingRecsRes.ok) {
+          const existingRows = await existingRecsRes.json();
+          const staleDates = existingRows.map((row) => row.record_date).filter((d) => !localDateSet.has(d));
+          for (const staleDate of staleDates) {
+            await fetch(`${base}/rest/v1/daily_records?user_id=eq.${encodeURIComponent(userId)}&record_date=eq.${encodeURIComponent(staleDate)}`, {
+              method: 'DELETE',
+              headers: supabaseHeaders()
+            });
+          }
+        }
         if (localRecords.length > 0) {
           const recPayload = localRecords.map((r) => ({
             user_id: userId,
@@ -2890,7 +2918,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
             <section class="bg-white dark:bg-[#171921] border border-zinc-200/80 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
               <div class="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Supabase Database & Cloud Sync</h3>
+                  <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Supabase Database & Cloud Sync <span class="ml-1.5 text-[10px] font-medium px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-800 text-zinc-500">v4</span></h3>
                   <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Your entries persist locally in this browser automatically. Connect your Supabase project for private cloud backup & multi-device sync.</p>
                 </div>
                 <span class="px-2.5 py-1 rounded-full text-[11px] font-medium ${ui.supabaseSession ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">
