@@ -1008,7 +1008,11 @@ grant select, insert, update, delete on public.tasks to authenticated;
           }
           // After pushing any unsynced local changes, trust Supabase as exact truth so cleared/unchecked days sync too!
           await restoreFromSupabase(true, false);
-          renderCurrentView();
+          if (ui.view === 'journal' && ui.journalDirty) {
+            showToast('Cloud synced — save your edits to refresh');
+          } else {
+            renderCurrentView();
+          }
           updateSyncIndicator();
         } catch (err) {
           updateSyncIndicator();
@@ -1049,15 +1053,21 @@ grant select, insert, update, delete on public.tasks to authenticated;
         } else if (options.skipHistory) {
           lastCommittedSnapshot = currentSnapshot;
         }
+        let savedLocally = true;
         try {
           localStorage.setItem(STORAGE_KEY, currentSnapshot);
         } catch (err) {
-          // Storage unavailable or full
+          savedLocally = false;
         }
         updateSyncIndicator();
         updateHistoryButtons();
-        if (showFeedback) showToast(showFeedback, !options.noUndoToast && history.past.length > 0);
+        if (!savedLocally) {
+          showToast('Storage full! Remove older photos or export backup to save.');
+        } else if (showFeedback) {
+          showToast(showFeedback, !options.noUndoToast && history.past.length > 0);
+        }
         if (!options.skipAutoSync) scheduleAutoPush(Boolean(options.immediateSync));
+        return savedLocally;
       }
 
       function performUndo() {
@@ -1098,7 +1108,14 @@ grant select, insert, update, delete on public.tasks to authenticated;
         confirmCallback: null,
         supabaseSession: null,
         editingMomentId: null,
-        editingCategory: null
+        editingCategory: null,
+        journalDirty: false,
+        journalLastSavedAt: null,
+        suggestTopic: 'study',
+        suggestStartTime: '',
+        suggestDuration: 30,
+        suggestSeed: 0,
+        showDashSuggest: false
       };
 
       function getOrCreateRecord(dateISO) {
@@ -2220,12 +2237,21 @@ grant select, insert, update, delete on public.tasks to authenticated;
                   </div>
                 </div>
 
-                <!-- Quick Add Inline -->
-                <form id="dash-quick-task-form" class="flex items-center gap-2 mb-3.5">
+                <!-- Quick Add Inline + Recommend Toggle -->
+                <form id="dash-quick-task-form" class="flex items-center gap-2 mb-3">
                   <input id="dash-quick-task-input" type="text" placeholder="Add a task for today..."
-                    class="flex-1 px-3 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-zinc-200 dark:border-white/[0.07] bg-zinc-50/70 dark:bg-zinc-900/60 text-xs sm:text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+                  <button type="button" id="dash-toggle-suggest" title="Recommend tasks by topic &amp; time"
+                    class="inline-flex items-center gap-1 px-3 py-2 rounded-xl border text-xs font-medium transition-colors shrink-0 ${
+                      ui.showDashSuggest
+                        ? 'border-indigo-500 bg-indigo-600 text-white'
+                        : 'border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-950/50'
+                    }">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Suggest
+                  </button>
                   <button type="submit" class="px-3.5 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90 transition-opacity shrink-0">Add</button>
                 </form>
+                ${ui.showDashSuggest ? `<div class="mb-3.5">${buildTaskRecommenderHTML('dash')}</div>` : ''}
 
                 <!-- Task List -->
                 <div class="space-y-2 flex-1">
@@ -2554,6 +2580,15 @@ grant select, insert, update, delete on public.tasks to authenticated;
           saveState('Journal saved');
           journalStatusEl.textContent = 'Saved';
         });
+
+        const dashToggleSuggestBtn = document.getElementById('dash-toggle-suggest');
+        if (dashToggleSuggestBtn) {
+          dashToggleSuggestBtn.addEventListener('click', () => {
+            ui.showDashSuggest = !ui.showDashSuggest;
+            renderCurrentView();
+          });
+        }
+        if (ui.showDashSuggest) attachTaskRecommenderListeners(container);
 
         document.getElementById('dash-quick-task-form').addEventListener('submit', (e) => {
           e.preventDefault();
@@ -3105,18 +3140,22 @@ grant select, insert, update, delete on public.tasks to authenticated;
           </div>
         `;
 
-        // Listeners
-        document.getElementById('j-prev-day').addEventListener('click', () => { ui.selectedDate = addDaysISO(dISO, -1); renderCurrentView(); });
-        document.getElementById('j-next-day').addEventListener('click', () => { ui.selectedDate = addDaysISO(dISO, 1); renderCurrentView(); });
-        document.getElementById('j-date-picker').addEventListener('change', (e) => {
-          if (e.target.value) { ui.selectedDate = e.target.value; renderCurrentView(); }
-        });
-
         const indicator = document.getElementById('j-save-indicator');
         const discardBtn = document.getElementById('j-discard-btn');
         const jSaveBtn = document.getElementById('j-save-btn');
 
+        function setJournalSavedUI(savedTimeLabel) {
+          ui.journalDirty = false;
+          if (indicator) {
+            indicator.textContent = savedTimeLabel ? `Saved · ${savedTimeLabel}` : 'All changes saved';
+            indicator.className = 'text-xs font-medium text-emerald-600 dark:text-emerald-400';
+          }
+          if (discardBtn) discardBtn.classList.add('hidden');
+          if (jSaveBtn) jSaveBtn.classList.remove('ring-2', 'ring-indigo-400/60');
+        }
+
         function markJournalDirty() {
+          ui.journalDirty = true;
           if (indicator) {
             indicator.textContent = 'Unsaved changes';
             indicator.className = 'text-xs font-medium text-amber-600 dark:text-amber-400';
@@ -3124,6 +3163,73 @@ grant select, insert, update, delete on public.tasks to authenticated;
           if (discardBtn) discardBtn.classList.remove('hidden');
           if (jSaveBtn) jSaveBtn.classList.add('ring-2', 'ring-indigo-400/60');
         }
+
+        // Flush every text field & photo caption into state before ANY save/re-render/navigation
+        function flushJournalFields() {
+          if (locked) return false;
+          let hasAnyInput = false;
+          container.querySelectorAll('[data-jfield]').forEach((el) => {
+            if (el.value.trim()) hasAnyInput = true;
+          });
+          if (!hasAnyInput && !state.records[dISO]) return false;
+          const record = getOrCreateRecord(dISO);
+          container.querySelectorAll('[data-jfield]').forEach((el) => {
+            const path = el.dataset.jfield;
+            if (path === 'personalNotes') record.personalNotes = el.value;
+            else {
+              const [group, key] = path.split('.');
+              if (!record[group]) record[group] = {};
+              record[group][key] = el.value;
+            }
+          });
+          if (Array.isArray(record.photos)) {
+            container.querySelectorAll('[data-photo-caption]').forEach((inp) => {
+              const p = record.photos.find((x) => x.id === inp.dataset.photoCaption);
+              if (p) p.caption = inp.value.trim();
+            });
+          }
+          record.updatedAt = new Date().toISOString();
+          return true;
+        }
+
+        function saveJournalNow(msg, skipRender) {
+          if (locked) return false;
+          flushJournalFields();
+          cleanupEmptyRecord(dISO);
+          const ok = saveState(msg || 'Journal changes saved', { immediateSync: true });
+          if (ok) {
+            const tLabel = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+            ui.journalLastSavedAt = tLabel;
+            setJournalSavedUI(tLabel);
+          }
+          if (!skipRender) renderCurrentView();
+          return ok;
+        }
+
+        function switchJournalDate(nextDate) {
+          if (ui.journalDirty && !locked) {
+            flushJournalFields();
+            cleanupEmptyRecord(dISO);
+            saveState('Saved edits before switching day', { immediateSync: true });
+            ui.journalDirty = false;
+          }
+          ui.selectedDate = nextDate;
+          ui.editingMomentId = null;
+          renderCurrentView();
+        }
+
+        if (ui.journalLastSavedAt && !locked && !ui.journalDirty) {
+          setJournalSavedUI(ui.journalLastSavedAt);
+        } else {
+          ui.journalDirty = false;
+        }
+
+        // Listeners
+        document.getElementById('j-prev-day').addEventListener('click', () => switchJournalDate(addDaysISO(dISO, -1)));
+        document.getElementById('j-next-day').addEventListener('click', () => switchJournalDate(addDaysISO(dISO, 1)));
+        document.getElementById('j-date-picker').addEventListener('change', (e) => {
+          if (e.target.value) switchJournalDate(e.target.value);
+        });
 
         container.querySelectorAll('[data-jfield]').forEach((el) => {
           if (locked) {
@@ -3142,27 +3248,13 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
         if (discardBtn) {
           discardBtn.addEventListener('click', () => {
+            ui.journalDirty = false;
             renderCurrentView();
             showToast('Discarded unsaved edits');
           });
         }
 
-        if (jSaveBtn) jSaveBtn.addEventListener('click', () => {
-          const record = getOrCreateRecord(dISO);
-          container.querySelectorAll('[data-jfield]').forEach((el) => {
-            const path = el.dataset.jfield;
-            if (path === 'personalNotes') record.personalNotes = el.value;
-            else {
-              const [group, key] = path.split('.');
-              if (!record[group]) record[group] = {};
-              record[group][key] = el.value;
-            }
-          });
-          record.updatedAt = new Date().toISOString();
-          cleanupEmptyRecord(dISO);
-          saveState('Journal changes saved', { immediateSync: true });
-          renderCurrentView();
-        });
+        if (jSaveBtn) jSaveBtn.addEventListener('click', () => saveJournalNow('Journal changes saved', false));
 
         // Journal Photo upload, caption edit, delete & lightbox
         const photoInput = document.getElementById('j-photo-input');
@@ -3170,15 +3262,21 @@ grant select, insert, update, delete on public.tasks to authenticated;
           photoInput.addEventListener('change', async (e) => {
             const files = Array.from(e.target.files || []);
             if (!files.length) return;
+            flushJournalFields();
             const record = getOrCreateRecord(dISO);
             if (!Array.isArray(record.photos)) record.photos = [];
             try {
               for (const f of files) {
-                const dataUrl = await compressImageFile(f, 960, 0.72);
+                const dataUrl = await compressImageFile(f, 800, 0.65);
                 record.photos.push({ id: uid('pho'), dataUrl, caption: '', createdAt: new Date().toISOString() });
               }
               record.updatedAt = new Date().toISOString();
-              saveState(`Added ${files.length} photo${files.length > 1 ? 's' : ''}`, { immediateSync: true });
+              const ok = saveState(`Added ${files.length} photo${files.length > 1 ? 's' : ''}`, { immediateSync: true });
+              if (!ok) {
+                record.photos.splice(record.photos.length - files.length, files.length);
+              } else {
+                ui.journalDirty = false;
+              }
               renderCurrentView();
             } catch (err) {
               showToast('Could not add photo');
@@ -3187,6 +3285,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
         }
 
         container.querySelectorAll('[data-photo-caption]').forEach((inp) => {
+          inp.addEventListener('input', markJournalDirty);
           inp.addEventListener('change', (e) => {
             const record = state.records[dISO];
             if (!record || !Array.isArray(record.photos)) return;
@@ -3200,12 +3299,14 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
         container.querySelectorAll('[data-del-photo]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            flushJournalFields();
             const record = state.records[dISO];
             if (!record || !Array.isArray(record.photos)) return;
             record.photos = record.photos.filter((x) => x.id !== btn.dataset.delPhoto);
             record.updatedAt = new Date().toISOString();
             cleanupEmptyRecord(dISO);
             saveState('Photo removed', { immediateSync: true });
+            ui.journalDirty = false;
             renderCurrentView();
           });
         });
@@ -3227,6 +3328,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
         const jMomentForm = document.getElementById('j-moment-form');
         if (jMomentForm) jMomentForm.addEventListener('submit', (e) => {
           e.preventDefault();
+          flushJournalFields();
           const titleEl = document.getElementById('j-moment-title');
           const descEl = document.getElementById('j-moment-desc');
           const title = titleEl.value.trim();
@@ -3241,27 +3343,33 @@ grant select, insert, update, delete on public.tasks to authenticated;
           });
           record.updatedAt = new Date().toISOString();
           saveState('Important moment added');
+          ui.journalDirty = false;
           renderCurrentView();
         });
 
         const clearJournalBtn = document.getElementById('j-clear-entry-btn');
         if (clearJournalBtn) {
           clearJournalBtn.addEventListener('click', () => {
-            const record = state.records[dISO];
-            if (!record) return;
-            record.summary = { happened: '', accomplished: '', wentWrong: '', learned: '' };
-            record.personalNotes = '';
-            record.moments = [];
-            record.reflection = { bestPart: '', doBetter: '', tomorrowFocus: '' };
-            record.updatedAt = new Date().toISOString();
-            cleanupEmptyRecord(dISO);
-            saveState('Journal cleared for rewrite');
-            renderCurrentView();
+            openConfirm('Clear journal entry?', `Remove written notes, summary, moments, and reflection for ${formatDate(dISO)}? (Photos stay safe.)`, () => {
+              const record = state.records[dISO];
+              if (!record) return;
+              record.summary = { happened: '', accomplished: '', wentWrong: '', learned: '' };
+              record.personalNotes = '';
+              record.moments = [];
+              record.reflection = { bestPart: '', doBetter: '', tomorrowFocus: '' };
+              record.updatedAt = new Date().toISOString();
+              cleanupEmptyRecord(dISO);
+              ui.journalDirty = false;
+              ui.editingMomentId = null;
+              saveState('Journal cleared for rewrite', { immediateSync: true });
+              renderCurrentView();
+            });
           });
         }
 
         container.querySelectorAll('[data-edit-moment]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            flushJournalFields();
             ui.editingMomentId = btn.dataset.editMoment;
             renderCurrentView();
           });
@@ -3269,6 +3377,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
         container.querySelectorAll('[data-cancel-edit-moment]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            flushJournalFields();
             ui.editingMomentId = null;
             renderCurrentView();
           });
@@ -3277,6 +3386,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
         container.querySelectorAll('[data-save-moment-form]').forEach((form) => {
           form.addEventListener('submit', (e) => {
             e.preventDefault();
+            flushJournalFields();
             const record = state.records[dISO];
             if (!record) return;
             const moment = (record.moments || []).find((m) => m.id === form.dataset.saveMomentForm);
@@ -3288,29 +3398,284 @@ grant select, insert, update, delete on public.tasks to authenticated;
             record.updatedAt = new Date().toISOString();
             ui.editingMomentId = null;
             saveState('Moment updated');
+            ui.journalDirty = false;
             renderCurrentView();
           });
         });
 
         container.querySelectorAll('[data-del-moment]').forEach((btn) => {
           btn.addEventListener('click', () => {
+            flushJournalFields();
             const record = state.records[dISO];
             if (!record) return;
             record.moments = (record.moments || []).filter((m) => m.id !== btn.dataset.delMoment);
             cleanupEmptyRecord(dISO);
             saveState('Moment removed');
+            ui.journalDirty = false;
             renderCurrentView();
           });
         });
 
         container.querySelectorAll('[data-select-jdate]').forEach((btn) => {
-          btn.addEventListener('click', () => {
-            ui.selectedDate = btn.dataset.selectJdate;
-            renderCurrentView();
-          });
+          btn.addEventListener('click', () => switchJournalDate(btn.dataset.selectJdate));
         });
 
         lucide.createIcons();
+      }
+
+      // =========================================================================
+      // SMART TASK RECOMMENDER (Topic + Time -> One-tap Task Suggestions)
+      // =========================================================================
+      const TASK_RECOMMENDATIONS = {
+        study: {
+          label: 'Study',
+          category: 'Study',
+          priority: 'high',
+          items: {
+            15: ['Review 1 topic summary & key formulas', 'Revise flashcards for one chapter', 'Solve 2 quick numerical problems', "Organize today's study notes"],
+            30: ['Solve 1 previous-year question (PYQ)', 'Study 1 module sub-topic & make notes', 'Practice key diagrams & derivations', 'Summarize last lecture into 5 bullets'],
+            45: ['Complete 2 PYQ 10-mark answers', 'Deep revision of weak chapter concepts', 'Watch 1 concept lecture & take notes', 'Solve a timed practice worksheet'],
+            60: ['Finish 1 full module revision block', 'Write a timed mock section & check answers', 'Work through 3–4 exam problems', 'Build a one-page cheat sheet for one unit'],
+            90: ['Complete a full mock test paper', 'Deep-dive study block on toughest subject', 'Complete chapter notes + problem set', 'Final exam sprint for 2 units']
+          }
+        },
+        projects: {
+          label: 'Projects',
+          category: 'Work',
+          priority: 'high',
+          items: {
+            15: ['Fix 1 small bug or UI polish item', 'Update project README or task checklist', 'Commit & push latest progress to Git', 'Review next milestone & break down 1 step'],
+            30: ['Implement 1 focused feature or component', 'Test & verify current prototype module', 'Draft project report section or figure', 'Clean up code & refactor 1 function'],
+            45: ['Build & test a complete workflow step', 'Run CAD/simulation check & log results', 'Debug an open issue end-to-end', 'Prepare slides or demo screenshots'],
+            60: ['Deep coding / design build sprint', 'Complete a full report chapter draft', 'Integrate API/data sync & test edge cases', 'Assemble project documentation & diagrams'],
+            90: ['Major milestone sprint (build + test)', 'Complete prototype iteration & validate', 'Finish full presentation deck draft', 'End-to-end review & polish before deadline']
+          }
+        },
+        fitness: {
+          label: 'Fitness',
+          category: 'Health',
+          priority: 'medium',
+          items: {
+            15: ['Quick stretching & mobility flow', 'Brisk 15-minute walk outside', 'Core workout (planks + crunches)', 'Posture reset & hydration break'],
+            30: ['30-minute jog or brisk walk', 'Home bodyweight strength circuit', 'Yoga flow for back & shoulders', 'Evening cycling / outdoor cardio'],
+            45: ['Full upper/lower body workout', 'Cardio + core conditioning session', 'Strength training + 10 min cool-down', 'Badminton or outdoor sport session'],
+            60: ['Complete gym session (compound lifts)', 'Long outdoor run / hike + stretching', 'Full strength + mobility routine', 'Sports practice & conditioning'],
+            90: ['Long workout + sauna/recovery stretch', 'Morning trek or long cycling ride', 'Full-body training + cardio session', 'Weekend sports match & cool-down']
+          }
+        },
+        reading: {
+          label: 'Reading',
+          category: 'Learning',
+          priority: 'medium',
+          items: {
+            15: ['Read 10 pages of current book', 'Read 1 short tech/science article', 'Watch 1 concise educational video', 'Highlight & save 3 useful takeaways'],
+            30: ['Read 1 full chapter & note 1 idea', 'Learn 1 new skill/tool shortcut', 'Listen to half a podcast episode', 'Write a short summary of what you read'],
+            45: ['Read 2 chapters uninterrupted', 'Complete 1 mini online tutorial', 'Explore a topic & bookmark key notes', 'Listen to 1 full podcast & reflect'],
+            60: ['Deep reading session (30+ pages)', 'Finish 1 online course lesson + exercise', 'Study a case study & write notes', 'Take notes across 2 learning sources'],
+            90: ['Finish a major book section / module', 'Hands-on tutorial + mini practice build', 'Long deep-learning immersion block', 'Research & outline a new topic']
+          }
+        },
+        personal: {
+          label: 'Personal',
+          category: 'Personal',
+          priority: 'low',
+          items: {
+            15: ['Tidy desk & workspace', 'Reply to pending messages/emails', "Drink water & organize tomorrow's bag", 'Quick expense & budget check-in'],
+            30: ['Clean room & put things in order', 'Run a quick errand or grocery pickup', 'Call family or check in with a friend', 'Plan meals or schedule for tomorrow'],
+            45: ['Laundry / room reset session', 'Sort digital files, downloads & tabs', 'Handle bills, forms, or admin errands', 'Cook a fresh meal & clean up'],
+            60: ['Full room declutter & deep tidy', 'Weekly life reset & calendar planning', 'Complete pending personal errands', 'Cook & prep food for the next 2 days'],
+            90: ['Weekend home reset & organization', 'Batch errands outside + grocery run', 'Deep personal planning & goal review', 'Catch up with friends / family time']
+          }
+        },
+        mindfulness: {
+          label: 'Mindfulness',
+          category: 'Wellness',
+          priority: 'low',
+          items: {
+            15: ['10-min breathing + quiet sit', 'No-screen break & short balcony walk', "Write 3 things you're grateful for", 'Eye rest, stretch & drink warm water'],
+            30: ['Screen-free sunset walk', 'Guided meditation + light journaling', 'Power nap / quiet rest reset', 'Sit outside & unwind with music'],
+            45: ['Slow evening walk + reflection', 'Unplug from phone & read quietly', 'Breathwork + full-body relaxation', 'Calm hobby time without notifications'],
+            60: ['Digital detox hour (zero phone)', 'Peaceful outdoor walk + journal dump', 'Restorative yoga & meditation hour', 'Recharge time: tea, music & reflection'],
+            90: ['Full unwind evening (no screens)', 'Nature walk or quiet park visit', 'Slow Sunday morning reset routine', 'Rest, journal & plan next week calmly']
+          }
+        },
+        creative: {
+          label: 'Creative',
+          category: 'Creative',
+          priority: 'low',
+          items: {
+            15: ['Sketch 1 quick idea or doodle', 'Brainstorm 5 ideas for a side project', 'Capture 3 interesting photos today', 'Write a short paragraph or thought'],
+            30: ['Design 1 UI/poster concept mockup', 'Edit a photo or short video clip', 'Write a creative journal or blog draft', 'Practice a hobby (music, drawing, etc.)'],
+            45: ['Create 1 finished sketch or design', 'Record & trim a quick reel or clip', 'Outline a new side project concept', 'Explore a new tool or creative style'],
+            60: ['Focused creative maker session', 'Build a portfolio piece or visual', 'Write & polish a full post or story', 'Practice instrument / art uninterrupted'],
+            90: ['Deep creative flow session', 'Finish a complete design or edit', 'Shoot, edit & organize creative work', 'Experiment with a bold new project']
+          }
+        }
+      };
+
+      function getDefaultStartTimeHHMM() {
+        const now = new Date();
+        let mins = now.getHours() * 60 + now.getMinutes();
+        mins = Math.ceil((mins + 5) / 15) * 15;
+        if (mins >= 24 * 60) mins = 23 * 60 + 45;
+        const h = String(Math.floor(mins / 60)).padStart(2, '0');
+        const m = String(mins % 60).padStart(2, '0');
+        return `${h}:${m}`;
+      }
+
+      function addMinutesHHMM(hhmm, deltaMins) {
+        if (!hhmm || !hhmm.includes(':')) return '';
+        const [hStr, mStr] = hhmm.split(':');
+        let total = (parseInt(hStr, 10) || 0) * 60 + (parseInt(mStr, 10) || 0) + Number(deltaMins || 30);
+        total = ((total % 1440) + 1440) % 1440;
+        return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+      }
+
+      function getRecommendedTasks(topicKey, duration, seed) {
+        const topic = TASK_RECOMMENDATIONS[topicKey] || TASK_RECOMMENDATIONS.study;
+        const bucket = topic.items[Number(duration)] || topic.items[30] || [];
+        const existingTitles = new Set(
+          state.tasks.filter((t) => t.dueDate === getTodayISO()).map((t) => t.title.toLowerCase())
+        );
+        const start = ((seed || 0) % Math.max(1, bucket.length));
+        const rotated = bucket.slice(start).concat(bucket.slice(0, start));
+        return rotated.map((title) => ({
+          title,
+          category: state.categories.includes(topic.category) ? topic.category : (state.categories[0] || topic.category),
+          priority: topic.priority,
+          added: existingTitles.has(title.toLowerCase())
+        }));
+      }
+
+      function buildTaskRecommenderHTML(prefix) {
+        const topicKey = TASK_RECOMMENDATIONS[ui.suggestTopic] ? ui.suggestTopic : 'study';
+        const dur = [15, 30, 45, 60, 90].includes(Number(ui.suggestDuration)) ? Number(ui.suggestDuration) : 30;
+        const startTime = ui.suggestStartTime || getDefaultStartTimeHHMM();
+        const endTime = addMinutesHHMM(startTime, dur);
+        const rangeLabel = `${formatTime12(startTime)} – ${formatTime12(endTime)}`;
+        const recs = getRecommendedTasks(topicKey, dur, ui.suggestSeed);
+
+        return `
+          <div class="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/25 bg-indigo-50/40 dark:bg-indigo-950/20 p-4 space-y-3" data-recommender-box="${prefix}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-indigo-600 text-white"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i></span>
+                <div>
+                  <h4 class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Quick Task Recommender</h4>
+                  <p class="text-[11px] text-zinc-500 dark:text-zinc-400">Pick topic &amp; time — tap any idea to add it for today</p>
+                </div>
+              </div>
+              <button type="button" data-rec-shuffle="${prefix}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900/70 text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                <i data-lucide="shuffle" class="w-3 h-3"></i> Shuffle
+              </button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5">
+              ${Object.entries(TASK_RECOMMENDATIONS).map(([key, t]) => `
+                <button type="button" data-rec-topic="${key}"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
+                    key === topicKey
+                      ? 'bg-indigo-600 text-white shadow-sm'
+                      : 'bg-white dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:border-indigo-400/50'
+                  }">${t.label}</button>
+              `).join('')}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5 text-xs">
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
+                Start
+                <input type="time" data-rec-start value="${startTime}" class="px-2 py-1 rounded-lg border border-zinc-200 dark:border-white/10 bg-white dark:bg-zinc-900 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+              </label>
+              <div class="flex flex-wrap items-center gap-1">
+                ${[15, 30, 45, 60, 90].map((m) => `
+                  <button type="button" data-rec-dur="${m}"
+                    class="px-2 py-1 rounded-md text-[11px] font-medium transition-colors ${
+                      m === dur
+                        ? 'bg-zinc-900 dark:bg-white text-white dark:text-zinc-900'
+                        : 'bg-white dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-white/10 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                    }">${m}m</button>
+                `).join('')}
+              </div>
+              <span class="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 ml-auto">
+                <i data-lucide="clock" class="w-3 h-3"></i> ${escapeHtml(rangeLabel)}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${recs.map((recItem) => `
+                <button type="button"
+                  data-rec-add-title="${escapeHtml(recItem.title)}"
+                  data-rec-add-cat="${escapeHtml(recItem.category)}"
+                  data-rec-add-pri="${recItem.priority}"
+                  data-rec-add-start="${startTime}"
+                  data-rec-add-end="${endTime}"
+                  class="flex items-center justify-between gap-2 text-left px-3 py-2.5 rounded-xl border transition-all ${
+                    recItem.added
+                      ? 'border-emerald-300/60 dark:border-emerald-500/30 bg-emerald-50/50 dark:bg-emerald-950/25 text-emerald-800 dark:text-emerald-200'
+                      : 'border-zinc-200/80 dark:border-white/10 bg-white dark:bg-[#0E121B]/90 hover:border-indigo-400/70 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 text-zinc-800 dark:text-zinc-100'
+                  }">
+                  <span class="text-xs font-medium leading-snug">${escapeHtml(recItem.title)}</span>
+                  <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold ${recItem.added ? 'text-emerald-600 dark:text-emerald-400' : 'text-indigo-600 dark:text-indigo-400'}">
+                    ${recItem.added ? '<i data-lucide="check" class="w-3.5 h-3.5"></i> Added' : '<i data-lucide="plus" class="w-3.5 h-3.5"></i> Add'}
+                  </span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      function attachTaskRecommenderListeners(container) {
+        container.querySelectorAll('[data-rec-topic]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.suggestTopic = btn.dataset.recTopic;
+            ui.suggestSeed = 0;
+            renderCurrentView();
+          });
+        });
+        container.querySelectorAll('[data-rec-dur]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.suggestDuration = Number(btn.dataset.recDur) || 30;
+            renderCurrentView();
+          });
+        });
+        container.querySelectorAll('[data-rec-start]').forEach((inp) => {
+          inp.addEventListener('change', (e) => {
+            ui.suggestStartTime = e.target.value || '';
+            renderCurrentView();
+          });
+        });
+        container.querySelectorAll('[data-rec-shuffle]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            ui.suggestSeed = (ui.suggestSeed + 1) % 4;
+            renderCurrentView();
+          });
+        });
+        container.querySelectorAll('[data-rec-add-title]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tISO = getTodayISO();
+            const title = btn.dataset.recAddTitle;
+            const startTime = btn.dataset.recAddStart || getDefaultStartTimeHHMM();
+            const endTime = btn.dataset.recAddEnd || addMinutesHHMM(startTime, ui.suggestDuration);
+            state.tasks.unshift({
+              id: uid('task'),
+              title,
+              description: '',
+              category: btn.dataset.recAddCat || state.categories[0] || 'Personal',
+              priority: btn.dataset.recAddPri || 'medium',
+              dueDate: tISO,
+              startTime,
+              endTime,
+              completed: false,
+              createdAt: new Date().toISOString(),
+              completedAt: null
+            });
+            ui.suggestStartTime = endTime;
+            saveState(`Added "${title}" (${formatTime12(startTime)})`);
+            renderSidebar();
+            renderCurrentView();
+          });
+        });
       }
 
       // =========================================================================
@@ -3384,6 +3749,9 @@ grant select, insert, update, delete on public.tasks to authenticated;
               </div>
             </div>
 
+            <!-- Smart Task Recommender -->
+            ${buildTaskRecommenderHTML('tasks')}
+
             <!-- Controls Bar -->
             <div class="bg-white dark:bg-[#0E121B]/85 border border-zinc-200/80 dark:border-white/[0.07] rounded-2xl p-4 shadow-sm space-y-3.5">
               <div class="flex flex-wrap items-center justify-between gap-3">
@@ -3397,9 +3765,12 @@ grant select, insert, update, delete on public.tasks to authenticated;
                       }">${tab.label}</button>
                   `).join('')}
                 </div>
-                <button type="button" id="tasks-new-btn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90">
-                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Task
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  ${overdue > 0 ? `<button type="button" id="tasks-carry-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300/70 dark:border-amber-500/30 bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-950/50"><i data-lucide="calendar-arrow-up" class="w-3.5 h-3.5"></i> Move ${overdue} overdue to today</button>` : ''}
+                  <button type="button" id="tasks-new-btn" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-medium hover:opacity-90">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Task
+                  </button>
+                </div>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -3468,6 +3839,19 @@ grant select, insert, update, delete on public.tasks to authenticated;
         container.querySelectorAll('[data-task-tab]').forEach((btn) => {
           btn.addEventListener('click', () => { ui.taskTab = btn.dataset.taskTab; renderCurrentView(); });
         });
+        attachTaskRecommenderListeners(container);
+        const carryBtn = document.getElementById('tasks-carry-btn');
+        if (carryBtn) {
+          carryBtn.addEventListener('click', () => {
+            let moved = 0;
+            state.tasks.forEach((t) => {
+              if (!t.completed && t.dueDate < tISO) { t.dueDate = tISO; moved += 1; }
+            });
+            saveState(`Moved ${moved} overdue task${moved === 1 ? '' : 's'} to today`);
+            renderSidebar();
+            renderCurrentView();
+          });
+        }
         document.getElementById('tasks-new-btn').addEventListener('click', () => openTaskModal(null, getTodayISO()));
         document.getElementById('tasks-search').addEventListener('input', (e) => {
           ui.taskSearch = e.target.value;
@@ -4564,6 +4948,7 @@ grant select, insert, update, delete on public.tasks to authenticated;
         const container = document.getElementById('main-content');
         if (!container) return;
         if (ui.view !== 'statistics') destroyCharts();
+        if (ui.view !== 'journal') ui.journalDirty = false;
         switch (ui.view) {
           case 'dashboard': renderDashboard(container); break;
           case 'tracker': renderDailyTracker(container); break;
@@ -4717,6 +5102,14 @@ grant select, insert, update, delete on public.tasks to authenticated;
           }
           const tag = document.activeElement && document.activeElement.tagName;
           const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && ui.view === 'journal') {
+            const jBtn = document.getElementById('j-save-btn');
+            if (jBtn) {
+              e.preventDefault();
+              jBtn.click();
+              return;
+            }
+          }
           if (!isTyping && (e.ctrlKey || e.metaKey)) {
             if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
               e.preventDefault();
