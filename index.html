@@ -380,6 +380,9 @@
       background-repeat: no-repeat;
     }
   </style>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#4F46E5" />
 </head>
 <body class="bg-[#F5F7FB] text-[#18181B] dark:bg-[#07090F] dark:text-[#F4F4F5] min-h-screen overflow-x-hidden">
   <div id="app" class="flex min-h-screen w-full">
@@ -4963,23 +4966,11 @@ grant select, insert, update, delete on public.tasks to authenticated;
 
       function injectWebManifest() {
         try {
-          const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%234F46E5'/%3E%3Crect x='112' y='136' width='288' height='264' rx='36' fill='none' stroke='white' stroke-width='28'/%3E%3Cline x1='112' y1='216' x2='400' y2='216' stroke='white' stroke-width='26'/%3E%3Cline x1='184' y1='96' x2='184' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Cline x1='328' y1='96' x2='328' y2='160' stroke='white' stroke-width='28' stroke-linecap='round'/%3E%3Ccircle cx='256' cy='308' r='36' fill='white'/%3E%3C/svg%3E";
-          const manifest = {
-            name: 'Daymark — Personal Life Tracker',
-            short_name: 'Daymark',
-            start_url: '.',
-            display: 'standalone',
-            background_color: '#F8F9FA',
-            theme_color: '#4F46E5',
-            icons: [{ src: iconSvg, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }]
-          };
-          const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-          const link = document.createElement('link');
-          link.rel = 'manifest';
-          link.href = URL.createObjectURL(blob);
-          document.head.appendChild(link);
+          if ('serviceWorker' in navigator && location.protocol === 'https:') {
+            navigator.serviceWorker.register('./sw.js').catch(() => {});
+          }
         } catch (err) {
-          // Ignore if manifest injection is unsupported
+          // Ignore if service worker registration is unsupported
         }
       }
 
