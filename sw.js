@@ -1,5 +1,5 @@
-const CACHE_NAME = 'daymark-v1';
-const APP_SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE_NAME = 'daymark-v22';
+const APP_SHELL = ['./', './index.html', './manifest.json', './privacy-policy.html', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));

@@ -1,13 +1,19 @@
 {
+  "id": "./",
   "name": "Daymark \u2014 Personal Life Tracker",
   "short_name": "Daymark",
-  "description": "Personal daily tracker, mood journal, timed tasks, and Indian lunar calendar.",
+  "description": "Personal daily tracker, mood journal, timed tasks, and Indian lunar calendar with private cloud sync.",
+  "lang": "en",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#04040A",
-  "theme_color": "#4F46E5",
+  "theme_color": "#09090B",
+  "categories": [
+    "lifestyle",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "./icon-192.png",
@@ -20,6 +26,41 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today's Tasks",
+      "short_name": "Tasks",
+      "url": "./#tasks",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Daily Journal",
+      "short_name": "Journal",
+      "url": "./#journal",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "short_name": "Calendar",
+      "url": "./#calendar",
+      "icons": [
+        {
+          "src": "./icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }
