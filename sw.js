@@ -1,4 +1,4 @@
-const CACHE_NAME = 'daymark-v22';
+const CACHE_NAME = 'daymark-v23';
 const APP_SHELL = ['./', './index.html', './manifest.json', './privacy-policy.html', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
