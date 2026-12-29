@@ -1,64 +1,142 @@
 {
-  "id": "./",
-  "name": "Daymark \u2014 Personal Life Tracker",
+  "id": "/daymark/",
+  "name": "Daymark \u2014 Life Tracker & Journal",
   "short_name": "Daymark",
-  "description": "Personal daily tracker, mood journal, timed tasks, and Indian lunar calendar with private cloud sync.",
+  "description": "Personal daily tracker, mood journal, timed tasks with completion tracking, and casual calendar with private cloud sync.",
   "lang": "en",
-  "start_url": "./",
-  "scope": "./",
+  "dir": "ltr",
+  "start_url": "/daymark/",
+  "scope": "/daymark/",
   "display": "standalone",
-  "orientation": "portrait",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
   "background_color": "#04040A",
   "theme_color": "#09090B",
   "categories": [
+    "productivity",
     "lifestyle",
-    "productivity"
+    "personalization"
+  ],
+  "prefer_related_applications": false,
+  "related_applications": [],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  },
+  "handle_links": "preferred",
+  "edge_side_panel": {
+    "preferred_width": 480
+  },
+  "note_taking": {
+    "new_note_url": "/daymark/#journal"
+  },
+  "share_target": {
+    "action": "/daymark/#journal",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
+  "protocol_handlers": [
+    {
+      "protocol": "web+daymark",
+      "url": "/daymark/#%s"
+    }
+  ],
+  "file_handlers": [
+    {
+      "action": "/daymark/#settings",
+      "accept": {
+        "application/json": [
+          ".json"
+        ]
+      }
+    }
   ],
   "icons": [
     {
-      "src": "./icon-192.png?v=23",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "./icon-512.png?v=23",
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "./screenshot-wide.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Daymark desktop dashboard with mood ratings, tasks, and calendar"
+    },
+    {
+      "src": "./screenshot-narrow.png",
+      "sizes": "720x1280",
+      "type": "image/png",
+      "form_factor": "narrow",
+      "label": "Daymark mobile tracker and journal view"
     }
   ],
   "shortcuts": [
     {
       "name": "Today's Tasks",
       "short_name": "Tasks",
-      "url": "./#tasks",
+      "description": "View and complete today's tasks",
+      "url": "/daymark/#tasks",
       "icons": [
         {
-          "src": "./icon-192.png?v=23",
-          "sizes": "192x192"
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
       "name": "Daily Journal",
       "short_name": "Journal",
-      "url": "./#journal",
+      "description": "Write today's daily journal entry",
+      "url": "/daymark/#journal",
       "icons": [
         {
-          "src": "./icon-192.png?v=23",
-          "sizes": "192x192"
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     },
     {
       "name": "Calendar",
       "short_name": "Calendar",
-      "url": "./#calendar",
+      "description": "Browse monthly calendar and holidays",
+      "url": "/daymark/#calendar",
       "icons": [
         {
-          "src": "./icon-192.png?v=23",
-          "sizes": "192x192"
+          "src": "./icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
         }
       ]
     }
